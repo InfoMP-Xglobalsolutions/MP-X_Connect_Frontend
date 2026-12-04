@@ -9,6 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { criticalCssPlugin } from './scripts/criticalCssPlugin.js';
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [react(), criticalCssPlugin(__dirname)],
   define: {
     'process.env': {},
