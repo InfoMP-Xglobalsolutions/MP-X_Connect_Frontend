@@ -93,7 +93,7 @@ apiInstance.interceptors.response.use(
         message = errorData.message;
       }
     } else if (error.message === 'Network Error' || error.code === 'ERR_NETWORK') {
-      message = 'Network Error: Backend server is unreachable (http://127.0.0.1:8000). Please start the Backend server (uvicorn) and MySQL database.';
+      message = `Network Error: Backend server is unreachable (${resolveApiBaseUrl()}). Please check the server connection.`;
     } else if (error.message) {
       message = error.message;
     }
