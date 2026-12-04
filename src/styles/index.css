@@ -1,0 +1,441 @@
+@import './variables.css';
+@import './responsive.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-y: auto;
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply font-sans bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200;
+    overflow-y: auto;
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-optical-sizing: auto;
+  }
+
+  /* Ensure all text elements render crisp and clear without subpixel blur */
+  *, *::before, *::after {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-family-heading);
+    letter-spacing: -0.015em;
+  }
+
+  h1 {
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+  }
+
+  /* Hide scrollbar line visually while keeping full scroll functionality */
+  ::-webkit-scrollbar {
+    width: 0px;
+    height: 0px;
+    display: none;
+    background: transparent;
+  }
+
+  * {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+
+  /* Utility class to hide scrollbars on specific containers */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Hide number input spin buttons / triangles */
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
+
+  /* Sharp modern design: Remove border-radius globally across cards, buttons, selects, inputs & containers (excluding circular / pill badges) */
+  .rounded,
+  .rounded-sm,
+  .rounded-md,
+  .rounded-lg,
+  .rounded-xl,
+  .rounded-2xl,
+  .rounded-3xl {
+    border-radius: 0px !important;
+  }
+
+  button:not(.rounded-full):not([class*="rounded-full"]),
+  select,
+  input,
+  textarea {
+    border-radius: 0px !important;
+  }
+
+  /* Prevent double border (ring + border mismatch) on inputs, selects & textareas */
+  input:focus,
+  select:focus,
+  textarea:focus {
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .rounded-full,
+  button.rounded-full,
+  [class*="rounded-full"] {
+    border-radius: 9999px !important;
+  }
+}
+
+@layer components {
+  /* Glassmorphic card styling */
+  .glass-card {
+    @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-sm rounded-none transition-all duration-200;
+  }
+  
+  .glass-card-hover {
+    @apply hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 hover:-translate-y-1 transition-all duration-200;
+  }
+
+  .glass-panel {
+    @apply bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border border-slate-200/70 dark:border-slate-800/70;
+  }
+
+  /* Badge styling */
+  .badge-glow {
+    box-shadow: 0 0 12px -2px currentColor;
+  }
+}
+
+/* Animations */
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.3); opacity: 0.7; }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s infinite ease-in-out;
+}
+
+/* ====== MP-X Brand Logo Component Styles ====== */
+.mpx-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  font-family: 'Poppins', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  flex-shrink: 0;
+}
+
+.mpx-logo-mark {
+  flex-shrink: 0;
+  display: block;
+}
+
+.mpx-brand-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1;
+}
+
+.mpx-title-row {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mpx-main-title {
+  font-weight: 600;
+  color: #0f316e;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.dark .mpx-main-title {
+  color: #f8fafc;
+}
+
+.mpx-divider {
+  display: inline-block;
+  width: 1.5px;
+  height: 13px;
+  background-color: rgba(15, 49, 110, 0.25);
+  margin: 0 5px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.dark .mpx-divider {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.mpx-sub-title {
+  font-weight: 500;
+  color: #0f316e;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.dark .mpx-sub-title {
+  color: #94a3b8;
+}
+
+.mpx-tagline {
+  font-weight: 800;
+  color: #0cb5d2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-top: 2.5px;
+  white-space: nowrap;
+}
+
+.dark .mpx-bridge path {
+  fill: #60a5fa;
+}
+
+/* ====== Physics-Based Animations ====== */
+/* 1. Idle Floating Orb */
+.mpx-orb-ambient {
+  animation: mpxOrbFloat 2.6s ease-in-out infinite;
+  transform-origin: 484px 211px;
+  will-change: transform;
+}
+
+@keyframes mpxOrbFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-5px) scale(1.02); }
+}
+
+/* 2. Hover Drop-Bounce-Roll-Return Animation */
+.mpx-brand-logo:hover .mpx-orb-ambient {
+  animation: mpxOrbDropBounceRoll 6.2s cubic-bezier(0.25, 0.1, 0.25, 1) 1 forwards;
+}
+
+.mpx-brand-logo:hover .mpx-bridge {
+  animation: mpxBridgeDip 6.2s ease-in-out 1 forwards;
+  transform-origin: 570px 345px;
+}
+
+.mpx-brand-logo:hover .mpx-main-title,
+.mpx-brand-logo:hover .mpx-sub-title {
+  color: #0a2558;
+}
+
+.dark .mpx-brand-logo:hover .mpx-main-title {
+  color: #38bdf8;
+}
+
+.dark .mpx-brand-logo:hover .mpx-sub-title {
+  color: #e2e8f0;
+}
+
+@keyframes mpxOrbDropBounceRoll {
+  0% { transform: translate(0px, -920px) scale(0.94, 1.10) rotate(-60deg); opacity: 0; }
+  4% { transform: translate(0px, -920px) scale(0.94, 1.10) rotate(-50deg); opacity: 1; }
+  16% { transform: translate(0px, 0px) scale(1.24, 0.78) rotate(0deg); opacity: 1; }
+  19% { transform: translate(16px, -115px) scale(0.91, 1.12) rotate(35deg); }
+  22.5% { transform: translate(34px, -195px) scale(1.02, 0.98) rotate(70deg); }
+  26% { transform: translate(52px, -110px) scale(0.92, 1.11) rotate(105deg); }
+  29% { transform: translate(68px, 24px) scale(1.18, 0.84) rotate(135deg); }
+  32% { transform: translate(82px, -20px) scale(0.93, 1.09) rotate(165deg); }
+  35.5% { transform: translate(96px, -52px) scale(1.01, 0.99) rotate(195deg); }
+  42% { transform: translate(122px, 35px) scale(1.12, 0.90) rotate(250deg); }
+  50% { transform: translate(150px, 42px) scale(1, 1) rotate(310deg); }
+  56% { transform: translate(170px, 43px) scale(1, 1) rotate(360deg); }
+  62% { transform: translate(210px, 22px) scale(1, 1) rotate(435deg); }
+  68% { transform: translate(248px, -5px) scale(1, 1) rotate(500deg); }
+  74% { transform: translate(212px, 21px) scale(1, 1) rotate(440deg); }
+  80% { transform: translate(162px, 43px) scale(1, 1) rotate(350deg); }
+  87% { transform: translate(95px, 30px) scale(1, 1) rotate(225deg); }
+  93% { transform: translate(42px, 15px) scale(1, 1) rotate(100deg); }
+  100% { transform: translate(0px, 0px) scale(1, 1) rotate(0deg); }
+}
+
+@keyframes mpxBridgeDip {
+  0% { transform: scaleY(1) translateY(0px); }
+  16% { transform: scaleY(1.036) translateY(3.6px); }
+  22.5% { transform: scaleY(0.985) translateY(-1.5px); }
+  29% { transform: scaleY(1.025) translateY(2.5px); }
+  42% { transform: scaleY(1.015) translateY(1.5px); }
+  56% { transform: scaleY(1.014) translateY(1.4px); }
+  68%, 100% { transform: scaleY(1) translateY(0px); }
+}
+
+/* Continuous Infinite Horizontal Slider */
+@keyframes mpxContinuousScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.mpx-continuous-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-name: mpxContinuousScroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.mpx-continuous-track:hover {
+  animation-play-state: paused;
+}
+
+/* ====== Ultra Smooth Transitions & Momentum Scrolling ====== */
+@keyframes pageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Touch momentum & smooth overflow scrolling across tables, modals, sidebars */
+.overflow-y-auto,
+div[class*="overflow-y-auto"] {
+  -webkit-overflow-scrolling: touch;
+}
+
+.overflow-x-auto,
+div[class*="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ========================================================
+   Floating Labels for Login (Autofill & Pure CSS Aware)
+   ======================================================== */
+.floating-label {
+  position: absolute;
+  left: 40px;
+  top: 50%;
+  transform: translate3d(0, -50%, 0) scale(1);
+  transform-origin: left center;
+  transition: transform 950ms cubic-bezier(0.25, 1, 0.5, 1), color 700ms ease;
+  will-change: transform, color;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.dark .floating-label {
+  color: #94a3b8;
+}
+
+/* Float to top when focused, when has value (:not(:placeholder-shown)), or when browser autofilled */
+.floating-input:focus ~ .floating-label,
+.floating-input:not(:placeholder-shown) ~ .floating-label,
+.floating-input:-webkit-autofill ~ .floating-label {
+  transform: translate3d(-38px, -45px, 0) scale(0.857) !important;
+}
+
+/* Active focus color */
+.floating-input:focus ~ .floating-label,
+.floating-input:-webkit-autofill ~ .floating-label {
+  color: #093e38 !important;
+  font-weight: 600 !important;
+}
+
+.dark .floating-input:focus ~ .floating-label,
+.dark .floating-input:-webkit-autofill ~ .floating-label {
+  color: #34d399 !important;
+}
+
+/* Settled filled color when not focused */
+.floating-input:not(:placeholder-shown):not(:focus):not(:-webkit-autofill) ~ .floating-label {
+  color: #334155 !important;
+  font-weight: 600 !important;
+}
+
+.dark .floating-input:not(:placeholder-shown):not(:focus):not(:-webkit-autofill) ~ .floating-label {
+  color: #cbd5e1 !important;
+}
+
+/* Left Icon Color Sync */
+.floating-icon {
+  transition: color 700ms ease;
+  color: #94a3b8;
+}
+
+.dark .floating-icon {
+  color: #64748b;
+}
+
+.floating-input:focus ~ .floating-icon {
+  color: #093e38 !important;
+}
+
+.dark .floating-input:focus ~ .floating-icon {
+  color: #34d399 !important;
+}
+
+/* Chrome/Safari Autofill Styling - Prevent pale blue tint */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 50px white inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  border-radius: 0.75rem !important;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 50px #0f172a inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  border-radius: 0.75rem !important;
+}
+
+
+

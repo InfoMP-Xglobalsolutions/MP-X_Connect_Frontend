@@ -1,0 +1,20 @@
+# MP-X | Connect
+
+> Enterprise Operations, Workforce HR, Project Delivery, Client CRM, and Financial Analytics Platform.
+
+## Core Modules
+
+- [Executive Dashboard](/dashboard): Real-time revenue, profit trajectory, active strategic projects, workforce metrics, and enterprise client portfolios.
+- [Analytics Telemetry](/analytics): System throughput, API latency benchmarks, and operational telemetry.
+- [AI Insights](/ai-insights): Predictive intelligence and automated business recommendations.
+- [Workforce & HR](/employees): Employee directory, attendance logs, leave management, and performance evaluations.
+- [Client Accounts (CRM)](/customers): Enterprise customer accounts, retainers, and billing tiers.
+- [Projects & Sprints](/projects): Project tracking, milestones, and agile Kanban workflow boards.
+- [Tasks & Sprint Plans](/tasks): Task management, sprint planning, and closed sprint reviews.
+- [Finance & Accounting](/finance): General ledger, revenue streams, and operating expenses.
+- [Enterprise Reports](/reports): Exportable executive KPI, financial, HR, project, product, and service reports.
+
+## Agentic Discovery
+
+- [ARD Resource Catalog](/.well-known/ard.json): Canonical Agentic Resource Discovery (ARD) JSON manifest.
+- [AI Catalog Manifest](/ai-catalog.json): Standard AI catalog discovery index.

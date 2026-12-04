@@ -1,0 +1,31 @@
+{
+  "specVersion": "0.91",
+  "host": {
+    "displayName": "MP-X | Connect",
+    "identifier": "mpx-connect.local"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:mpx-connect:content:llms",
+      "displayName": "MP-X Connect Documentation & Sitemap",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://mpx-connect.local/llms.txt",
+      "description": "Structured markdown directory of MP-X Connect enterprise modules including Dashboard, HR, Projects, Finance, and Reports.",
+      "representativeQueries": [
+        "What modules are available in MP-X Connect?",
+        "Where is the Executive Dashboard and financial telemetry?"
+      ]
+    },
+    {
+      "identifier": "urn:air:mpx-connect:api:openapi",
+      "displayName": "MP-X Connect REST API",
+      "type": "application/openapi+json",
+      "url": "https://mpx-connect.local/api/openapi.json",
+      "description": "FastAPI backend endpoints for authentication, analytics overview, HR management, projects, and financial ledgers.",
+      "representativeQueries": [
+        "Fetch executive dashboard KPI metrics via API",
+        "List enterprise projects and workforce attendance records"
+      ]
+    }
+  ]
+}

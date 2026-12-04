@@ -1,0 +1,120 @@
+/* Responsive utility classes and multi-device breakpoints */
+
+/* 1. Global Viewport & Layout Protection */
+html {
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  position: relative;
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 2. Responsive Tables Container & Smooth Mobile Touch Scrolling */
+.table-responsive,
+.overflow-x-auto,
+div[class*="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  position: relative;
+}
+
+/* Ensure data tables don't wrap critical columns awkwardly on mobile */
+table {
+  border-collapse: collapse;
+}
+
+/* 3. Breakpoint: Laptops & Tablets (< 1024px) */
+@media (max-width: 1024px) {
+  .dashboard-main-content {
+    margin-left: 0 !important;
+  }
+}
+
+/* 4. Breakpoint: Laptops & Compact Desktops (1024px - 1440px) */
+@media (min-width: 1024px) and (max-width: 1440px) {
+  h2 {
+    font-size: 1.15rem !important;
+    line-height: 1.55rem !important;
+  }
+
+  h3 {
+    font-size: 0.925rem !important;
+    line-height: 1.35rem !important;
+  }
+}
+
+/* 4. Breakpoint: Tablets & Phablets (< 768px) */
+@media (max-width: 768px) {
+  /* Prevent automatic iOS zooming on text input focus */
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="date"],
+  input[type="month"],
+  select,
+  textarea {
+    font-size: 14px !important;
+  }
+
+  /* Modals auto-contained on mobile */
+  .modal-dialog,
+  div[role="dialog"] > div {
+    max-width: calc(100vw - 1rem) !important;
+    max-height: calc(100vh - 2rem) !important;
+    margin: auto !important;
+  }
+}
+
+/* 5. Breakpoint: Mobile Phones (< 640px) */
+@media (max-width: 640px) {
+  .stat-grid {
+    grid-template-columns: 1fr !important;
+  }
+  
+  .filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  /* Safe padding for table cells on mobile */
+  table th,
+  table td {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+    white-space: nowrap;
+  }
+}
+
+/* 6. Breakpoint: Small Mobile Screens (< 380px) */
+@media (max-width: 380px) {
+  .mobile-compact-text {
+    font-size: 11px !important;
+  }
+  
+  button {
+    font-size: 11.5px !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+}
+
+/* 7. Breakpoint: Ultra-Wide Screens (>= 1920px) */
+@media (min-width: 1920px) {
+  .dashboard-container {
+    max-width: 1800px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}

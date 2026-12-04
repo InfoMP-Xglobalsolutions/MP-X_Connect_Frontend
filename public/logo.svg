@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1062 880" fill="none">
+  <defs>
+    <linearGradient id="mpxCyanGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38e1ff" />
+      <stop offset="50%" stop-color="#0cb5d2" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <filter id="mpxOrbGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Navy 'M' Bridge Structure -->
+  <g class="mpx-bridge">
+    <path
+      d="M 318 760 L 318 245 Q 318 206, 350 206 C 440 230, 520 323, 605 323 C 690 323, 770 260, 808 238 Q 828 226, 828 250 L 828 625 Q 828 643, 802 643 Q 776 643, 776 625 L 776 322 C 730 338, 670 370, 605 370 C 540 370, 460 325, 390 295 L 390 760 Q 390 788, 354 788 Q 318 788, 318 760 Z"
+      fill="#0e306d"
+    />
+  </g>
+
+  <!-- Cyan Glowing Orb / Rolling Sphere -->
+  <g class="mpx-orb-ambient">
+    <circle cx="484" cy="211" r="70" fill="#0cb5d2" opacity="0.25" filter="url(#mpxOrbGlow)" />
+    <circle cx="484" cy="211" r="64" fill="url(#mpxCyanGradient)" />
+    <circle cx="466" cy="192" r="16" fill="#ffffff" opacity="0.65" />
+  </g>
+</svg>

@@ -1,0 +1,73 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+
+const SidebarContext = createContext();
+
+export const SidebarProvider = ({ children }) => {
+  const [collapsed, setCollapsed] = useState(() => {
+    return localStorage.getItem('mpx_sidebar_collapsed') === 'true';
+  });
+  const [activeSubmenu, setActiveSubmenu] = useState(null);
+  const [hasSubmenu, setHasSubmenu] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('mpx_sidebar_collapsed', String(collapsed));
+  }, [collapsed]);
+
+  const toggleSidebar = React.useCallback(() => setCollapsed(prev => !prev), []);
+  const toggleMobileMenu = React.useCallback(() => setMobileOpen(prev => !prev), []);
+  const closeMobileMenu = React.useCallback(() => setMobileOpen(false), []);
+
+  const toggleSubmenuPanel = React.useCallback((id) => {
+    setActiveSubmenu(prev => (prev === id ? null : id));
+  }, []);
+
+  const closeSubmenuPanel = React.useCallback(() => {
+    setActiveSubmenu(null);
+  }, []);
+
+  const openAddEmployeeModal = React.useCallback(() => setIsAddEmployeeModalOpen(true), []);
+  const closeAddEmployeeModal = React.useCallback(() => setIsAddEmployeeModalOpen(false), []);
+
+  const value = React.useMemo(() => ({
+    collapsed,
+    setCollapsed,
+    toggleSidebar,
+    activeSubmenu,
+    setActiveSubmenu,
+    hasSubmenu,
+    setHasSubmenu,
+    toggleSubmenuPanel,
+    closeSubmenuPanel,
+    mobileOpen,
+    setMobileOpen,
+    toggleMobileMenu,
+    closeMobileMenu,
+    isAddEmployeeModalOpen,
+    setIsAddEmployeeModalOpen,
+    openAddEmployeeModal,
+    closeAddEmployeeModal,
+  }), [
+    collapsed,
+    activeSubmenu,
+    hasSubmenu,
+    mobileOpen,
+    isAddEmployeeModalOpen,
+    toggleSidebar,
+    toggleSubmenuPanel,
+    closeSubmenuPanel,
+    toggleMobileMenu,
+    closeMobileMenu,
+    openAddEmployeeModal,
+    closeAddEmployeeModal,
+  ]);
+
+  return (
+    <SidebarContext.Provider value={value}>
+      {children}
+    </SidebarContext.Provider>
+  );
+};
+
+export const useSidebar = () => useContext(SidebarContext);
