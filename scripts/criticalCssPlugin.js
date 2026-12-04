@@ -156,7 +156,7 @@ export function criticalCssPlugin(rootDir) {
       // Defer the full CSS link: ANY <link rel="stylesheet" ... /assets/...css...>
       // Vite emits: <link rel="stylesheet" crossorigin href="/assets/index-XYZ.css">
       html = html.replace(
-        /<link\b([^>]*?)rel="stylesheet"([^>]*?)href="(\/assets\/[^"]+\.css)"([^>]*)>/gi,
+        /<link\b([^>]*?)rel="stylesheet"([^>]*?)href="([^"]*\/assets\/[^"]+\.css)"([^>]*)>/gi,
         (match, pre, mid, href, post) => {
           const attrs = (pre + mid + post).trim();
           return `<meta name="mpx-app-css" content="${href}">\n    <noscript><link rel="stylesheet" ${attrs} href="${href}"></noscript>`;
