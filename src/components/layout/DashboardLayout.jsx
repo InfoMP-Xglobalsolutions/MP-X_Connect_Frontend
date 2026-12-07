@@ -95,9 +95,9 @@ export const DashboardLayout = ({ children }) => {
       {/* Main Content Area */}
       <div
         className={cn(
-          'flex-1 flex flex-col min-w-0 max-w-full transition-[margin] duration-300 ease-in-out',
+          'flex-1 flex flex-col min-w-0 max-w-full transition-[margin,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
           hasSubmenu ? 'lg:ml-[278px]' : 'lg:ml-[68px]',
-          !shouldHideNavbar && 'pt-16'
+          !shouldHideNavbar && (hasSubmenu ? 'pt-16 bg-[#433C68]' : 'pt-16 bg-[#2E2657]')
         )}
       >
         {/* Top Sticky Navbar - Hidden on full-screen /messages page */}
@@ -107,8 +107,9 @@ export const DashboardLayout = ({ children }) => {
         <main
           className={cn(
             'w-full max-w-full mx-auto bg-white dark:bg-slate-950 min-w-0',
+            !shouldHideNavbar && 'lg:rounded-tl-[20px]',
             isMessagesPage
-              ? 'p-0 flex flex-col flex-1 h-screen overflow-hidden'
+              ? 'p-0 flex flex-col flex-1 h-screen supports-[height:100dvh]:h-[100dvh] overflow-hidden'
               : 'flex-1 p-3 sm:p-5 lg:p-6 flex flex-col min-w-0'
           )}
         >

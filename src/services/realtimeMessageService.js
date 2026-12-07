@@ -64,7 +64,7 @@ class RealtimeMessageService {
       baseUrl = `ws://127.0.0.1:8000/api/messages/ws/${encodeURIComponent(userId)}`;
     }
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('mpx_auth_token') : null;
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
     if (token) {
       baseUrl += `${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
     }

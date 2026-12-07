@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { RotateCcw } from 'lucide-react';
@@ -206,6 +206,16 @@ export const Sidebar = () => {
     return Boolean(currentSubmenuItems && currentSubmenuItems.length > 0);
   }, [currentSubmenuItems]);
 
+  const [lastSubmenuItems, setLastSubmenuItems] = useState([]);
+
+  useEffect(() => {
+    if (currentSubmenuItems.length > 0) {
+      setLastSubmenuItems(currentSubmenuItems);
+    }
+  }, [currentSubmenuItems]);
+
+  const displaySubmenuItems = hasSubmenu ? currentSubmenuItems : lastSubmenuItems;
+
   useEffect(() => {
     if (setHasSubmenu) {
       setHasSubmenu(hasSubmenu);
@@ -219,15 +229,22 @@ export const Sidebar = () => {
     }
 
     const itemHasChildren = Boolean(item.children && item.children.length > 0);
+    if (setHasSubmenu) {
+      setHasSubmenu(itemHasChildren);
+    }
     if (itemHasChildren) {
       setActiveSubmenu(item.id);
       if (item.path) {
-        navigate(item.path);
+        startTransition(() => {
+          navigate(item.path);
+        });
       }
     } else {
       setActiveSubmenu(null);
       if (item.path) {
-        navigate(item.path);
+        startTransition(() => {
+          navigate(item.path);
+        });
       }
     }
   };
@@ -237,24 +254,27 @@ export const Sidebar = () => {
       {/* 1. Permanently Fixed Top Brand Header: Logo + MP-X | Connect */}
       <div
         className={cn(
-          'fixed top-0 left-0 h-16 z-40 flex items-center bg-[#2E2657] border-b border-r border-white/10 shrink-0 transition-all duration-300 ease-in-out',
-          hasSubmenu ? 'w-[278px] px-4 gap-2.5' : 'w-[68px] justify-center px-0'
+          'fixed top-0 left-0 h-16 z-40 flex items-center bg-[#2E2657] shrink-0 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          hasSubmenu ? 'w-[278px]' : 'w-[68px]'
         )}
       >
         <NavLink
           to="/dashboard"
-          className="flex items-center gap-3 cursor-pointer group"
+          className={cn(
+            'w-full h-full flex items-center cursor-pointer group transition-colors duration-200 bg-white/10',
+            hasSubmenu ? 'px-4 gap-3' : 'justify-center gap-0'
+          )}
           title="MP-X Connect"
           aria-label="MP-X Connect Home"
         >
-          {/* Logo with pure white background - larger size */}
-          <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center p-1 shrink-0 transition-transform duration-200 group-hover:scale-105">
-            <Logo size="lg" markClassName="w-[38px] h-[32px]" showText={false} symbolOnly={true} onWhiteBackground={true} />
+          {/* Logo mark without permanent box background */}
+          <div className="w-12 h-12 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+            <Logo size="xl" markClassName="w-[42px] h-[36px]" showText={false} symbolOnly={true} onDarkBackground={true} />
           </div>
 
           <div
             className={cn(
-              "flex items-center text-[16.5px] tracking-tight text-white antialiased transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+              "flex items-center text-[16.5px] tracking-tight text-white antialiased transition-[opacity,max-width,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden whitespace-nowrap",
               hasSubmenu
                 ? "opacity-100 max-w-[180px] translate-x-0"
                 : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
@@ -272,7 +292,12 @@ export const Sidebar = () => {
       </div>
 
       {/* 2. Column 1: Primary Vertical Rail (68px wide) */}
-      <div className="fixed top-16 left-0 bottom-0 w-[68px] z-40 flex flex-col border-r border-white/10 bg-[#2E2657]">
+      <div
+        className={cn(
+          'fixed top-16 left-0 bottom-0 w-[68px] z-40 flex flex-col bg-[#2E2657]',
+          hasSubmenu && 'border-r border-white/10'
+        )}
+      >
         <div className="flex-1 overflow-y-auto py-2.5 px-0.5 space-y-2 scrollbar-none">
           {orderedItems.map((item) => {
             const isModuleActive = currentActiveModuleId === item.id;
@@ -327,7 +352,7 @@ export const Sidebar = () => {
                       'relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200 mb-1',
                       isModuleActive
                         ? 'text-[#7D6BF4]'
-                        : 'text-[#DEDFE9] group-hover:text-white group-hover:bg-white/10'
+                        : 'text-white group-hover:text-white group-hover:bg-white/10'
                     )}
                   >
                     {renderIcon(item.icon, 'w-6 h-6', isModuleActive ? 1.75 : 1.5)}
@@ -357,7 +382,7 @@ export const Sidebar = () => {
                         : 'text-[8.5px] tracking-tight',
                       isModuleActive
                         ? 'text-[#7D6BF4]'
-                        : 'text-[#DEDFE9]/80 group-hover:text-white'
+                        : 'text-white group-hover:text-white'
                     )}
                   >
                     {itemLabel}
@@ -376,7 +401,7 @@ export const Sidebar = () => {
               onClick={resetOrder}
               title="Reset menu order to default"
               aria-label="Reset menu order to default"
-              className="p-1.5 min-w-[24px] min-h-[24px] rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-1.5 min-w-[24px] min-h-[24px] rounded-lg text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -384,17 +409,17 @@ export const Sidebar = () => {
         )}
       </div>
 
-      {/* 3. Column 2: Secondary Submenu Panel (210px wide, conditionally displayed) */}
+      {/* 3. Column 2: Secondary Submenu Panel (210px wide, GPU-accelerated slide behind Column 1) */}
       <div
         className={cn(
-          'fixed top-16 left-[68px] bottom-0 z-30 flex flex-col bg-[#2E2657] border-r border-l border-white/10 transition-[width,opacity] duration-300 ease-in-out',
+          'fixed top-16 left-[68px] bottom-0 w-[210px] z-30 flex flex-col bg-[#433C68] border-l border-white/10 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform',
           hasSubmenu
-            ? 'w-[210px] opacity-100 pointer-events-auto'
-            : 'w-0 opacity-0 pointer-events-none overflow-hidden border-r-0 border-l-0'
+            ? 'translate-x-0 pointer-events-auto'
+            : '-translate-x-full pointer-events-none'
         )}
       >
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1 scrollbar-thin">
-          {currentSubmenuItems.map((subItem) => {
+        <div className="w-[210px] shrink-0 flex-1 overflow-y-auto px-2 py-3 space-y-1 scrollbar-thin">
+          {displaySubmenuItems.map((subItem) => {
             const isSubExactActive = location.pathname === subItem.path;
             const subIconName = SUBITEM_ICONS[subItem.id] || 'Circle';
             const SubIconComponent = getNavIcon(subIconName);
@@ -413,15 +438,19 @@ export const Sidebar = () => {
                     '/reports',
                     '/products',
                     '/services',
-                  ].includes(subItem.path)
+                    '/tasks/sprint',
+                  ].includes(subItem.path) ||
+                  currentSubmenuItems.some(
+                    (other) => other.path !== subItem.path && other.path.startsWith(`${subItem.path}/`)
+                  )
                 }
                 onClick={() => navigate(subItem.path)}
                 className={({ isActive }) =>
                   cn(
-                    'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer group',
+                    'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-[background-color,color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer group',
                     isActive || isSubExactActive
                       ? 'bg-[#7D6BF4] text-white font-semibold shadow-xs shadow-purple-500/30'
-                      : 'text-[#DEDFE9] hover:bg-white/10 hover:text-white'
+                      : 'text-white hover:bg-white/10 hover:text-white'
                   )
                 }
               >
@@ -432,7 +461,7 @@ export const Sidebar = () => {
                         'w-4 h-4 shrink-0 transition-colors',
                         isActive || isSubExactActive
                           ? 'text-white'
-                          : 'text-[#DEDFE9]/70 group-hover:text-white'
+                          : 'text-white group-hover:text-white'
                       )}
                       strokeWidth={isActive || isSubExactActive ? 1.75 : 1.5}
                     />

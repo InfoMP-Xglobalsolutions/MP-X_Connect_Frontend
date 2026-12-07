@@ -674,7 +674,7 @@ export const Messages = () => {
               !isSameUserId(m.senderId || m.sender_id, currentUserId) &&
               (!m.isRead || m.status !== 'seen')
           );
-          if (hasUnread && !markedAsReadSetRef.current.has(activeId)) {
+          if (hasUnread) {
             markedAsReadSetRef.current.add(activeId);
             handleMarkAsRead(activeIdRef.current);
           }
@@ -735,6 +735,7 @@ export const Messages = () => {
                   m.id === reconciledList[idx].id &&
                   m.clientMessageId === reconciledList[idx].clientMessageId &&
                   m.status === reconciledList[idx].status &&
+                  Boolean(m.isRead) === Boolean(reconciledList[idx].isRead) &&
                   m.isDeleted === reconciledList[idx].isDeleted &&
                   m.isEdited === reconciledList[idx].isEdited &&
                   m.isPinned === reconciledList[idx].isPinned &&
@@ -757,10 +758,10 @@ export const Messages = () => {
 
     fetchAndSyncMessages();
 
-    // Fallback sync active conversation every 20s (primary updates driven by realtime WebSocket events)
+    // Fallback sync active conversation every 5s (primary updates driven by realtime WebSocket events)
     const pollInterval = setInterval(() => {
       fetchAndSyncMessages();
-    }, 20000);
+    }, 5000);
 
     return () => {
       isMounted = false;
@@ -3770,7 +3771,7 @@ export const Messages = () => {
   }
 
   return (
-    <div className="h-screen w-full flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 overflow-hidden selection:bg-primary-500 selection:text-white transition-colors duration-200 animate-fade-in">
+    <div className="h-screen supports-[height:100dvh]:h-[100dvh] w-full flex flex-col bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 overflow-hidden selection:bg-primary-500 selection:text-white transition-colors duration-200 animate-fade-in">
       <div className="flex-1 min-h-0 overflow-hidden flex bg-white dark:bg-slate-900 w-full h-full">
         <ConversationList
           conversations={filteredConversations}

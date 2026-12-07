@@ -243,7 +243,7 @@ export const MessageBubble = ({
     if (!url || typeof url !== 'string') return url;
     if (url.startsWith('blob:') || url.startsWith('data:')) return url;
     if (!url.includes('/api/messages/files') && !url.includes('/api/messages/download')) return url;
-    const token = typeof window !== 'undefined' ? localStorage.getItem('mpx_auth_token') : null;
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
     if (!token || url.includes('token=')) return url;
     const sep = url.includes('?') ? '&' : '?';
     return `${url}${sep}token=${encodeURIComponent(token)}`;
@@ -285,7 +285,7 @@ export const MessageBubble = ({
     }
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('mpx_auth_token') : null;
+      const token = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
       const headers = {};
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;

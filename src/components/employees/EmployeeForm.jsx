@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import Input from '../common/Input';
 import Select from '../common/Select';
+import PhoneInput from '../common/PhoneInput';
 import Button from '../common/Button';
 import Avatar from '../common/Avatar';
+import ConfirmDialog from '../common/ConfirmDialog';
 import { DEPARTMENTS, PERMISSION_MODULES, DEFAULT_ROLE_TEMPLATES } from '../../utils/constants';
 import { usePermissions } from '../../context/PermissionContext';
 import { generateNextEmployeeId } from '../../utils/helpers';
@@ -53,7 +55,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
     phone: '',
     location: '',
     salary: '',
-    status: 'active',
+    status: 'Active',
     avatar: '',
   }));
   const [otherDepartment, setOtherDepartment] = useState('');
@@ -64,6 +66,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
     ...DEFAULT_ROLE_TEMPLATES.EMPLOYEE,
   }));
   const [photoError, setPhotoError] = useState('');
+  const [validationAlert, setValidationAlert] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -106,7 +109,11 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
         phone: initialData.phone || initialData.contact_phone || '',
         location: initialData.location || '',
         salary: initialData.salary !== undefined && initialData.salary !== null && initialData.salary !== '' ? initialData.salary : (initialData.annual_salary !== undefined ? initialData.annual_salary : ''),
-        status: initialData.status || initialData.employment_status || 'active',
+        status: (() => {
+          const rawStatus = String(initialData.status || initialData.employment_status || 'Active').trim().toLowerCase();
+          if (['relieved', 'inactive', 'terminated', 'resigned'].includes(rawStatus)) return 'Relieved';
+          return 'Active';
+        })(),
         avatar: initialData.avatar || '',
       });
       setOtherDepartment(isCustomDepartment ? savedDepartment : '');
@@ -145,14 +152,6 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
     if (name === 'empId') {
       setIsEmpIdUserModified(true);
-    }
-
-    if (name === 'phone') {
-      if (!value.startsWith('+91 ')) {
-        value = '+91 ';
-      }
-      const digits = value.slice(4).replace(/\D/g, '').slice(0, 10);
-      value = '+91 ' + digits;
     }
 
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -206,7 +205,11 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       console.error('Photo upload error:', err);
       const errMsg = err?.message || 'Failed to process selected image';
       setPhotoError(errMsg);
-      alert(errMsg);
+      setValidationAlert({
+        title: 'Photo Upload Error',
+        subtitle: 'Unable to process image',
+        message: errMsg,
+      });
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
@@ -252,14 +255,22 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
     const finalRole = isOtherRole ? otherRole.trim() : formData.role;
 
     if (!finalRole) {
-      alert('Please select or specify a job role for this employee');
+      setValidationAlert({
+        title: 'Job Role Required',
+        subtitle: 'Incomplete employee details',
+        message: 'Please select or specify a job role for this employee.',
+      });
       return;
     }
 
     const finalId = formData.empId?.trim() || generateNextEmployeeId(reduxEmployees);
     const finalEmail = formatCorporateEmail(formData.email);
     if (!finalEmail) {
-      alert('Please enter a valid corporate email prefix before @mp-xglobalsolutions.com');
+      setValidationAlert({
+        title: 'Corporate Email Required',
+        subtitle: 'Invalid email address',
+        message: 'Please enter a valid corporate email prefix before @mp-xglobalsolutions.com.',
+      });
       return;
     }
 
@@ -395,7 +406,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
               onChange={handleChange}
               placeholder="MPX-EMP-0101"
               required
-              className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-0 focus:border-primary-500 transition-all uppercase font-semibold text-primary-600 dark:text-primary-400"
+              className="w-full rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-0 focus:border-primary-500 transition-all uppercase font-semibold text-primary-600 dark:text-primary-400"
             />
           </div>
 
@@ -497,17 +508,6 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
               </div>
             </div>
           )}
-          {formData.department === 'Other' && (
-            <Input
-              label="Other Department"
-              name="otherDepartment"
-              value={otherDepartment}
-              onChange={(event) => setOtherDepartment(event.target.value)}
-              placeholder="Type department name"
-              required
-            />
-          )}
-
           <Select
             label="Department"
             name="department"
@@ -520,12 +520,22 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             required
           />
 
-          <Input
+          {formData.department === 'Other' && (
+            <Input
+              label="Other Department"
+              name="otherDepartment"
+              value={otherDepartment}
+              onChange={(event) => setOtherDepartment(event.target.value)}
+              placeholder="Type department name"
+              required
+            />
+          )}
+
+          <PhoneInput
             label="Contact Phone"
             name="phone"
             value={formData.phone}
             onChange={handleChange}
-            placeholder="+91"
             required
           />
 
@@ -549,6 +559,19 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             required
           />
 
+          {initialData && (
+            <Select
+              label="Employment Status"
+              name="status"
+              value={formData.status}
+              onChange={handleChange}
+              options={[
+                { label: 'Active', value: 'Active' },
+                { label: 'Relieved', value: 'Relieved' },
+              ]}
+            />
+          )}
+
 
         </div>
       </div>
@@ -561,7 +584,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
           </Button>
         )}
         <Button variant="primary" size="sm" type="submit" isLoading={isLoading}>
-          {initialData ? 'Save Employee Changes' : 'Save & Onboard Staff Member'}
+          {initialData ? 'Save Employee Changes' : 'Create'}
         </Button>
       </div>
 
@@ -731,6 +754,17 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
           </div>,
           document.body
         )}
+      <ConfirmDialog
+        isOpen={Boolean(validationAlert)}
+        onClose={() => setValidationAlert(null)}
+        onConfirm={() => setValidationAlert(null)}
+        title={validationAlert?.title || 'Validation Required'}
+        subtitle={validationAlert?.subtitle || 'Please review the form details'}
+        message={validationAlert?.message || ''}
+        confirmText="OK"
+        showCancel={false}
+        variant="warning"
+      />
     </form>
   );
 };

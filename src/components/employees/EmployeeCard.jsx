@@ -6,6 +6,10 @@ import Dropdown from '../common/Dropdown';
 import { STATUS_COLORS } from '../../utils/constants';
 
 export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials }) => {
+  const statusLower = String(employee.status || 'Active').trim().toLowerCase();
+  const isRelieved = ['relieved', 'inactive', 'terminated', 'resigned'].includes(statusLower);
+  const isActive = statusLower === 'active';
+
   const dropdownItems = [
     { label: 'View Profile', icon: Eye, onClick: () => onView(employee) },
     { label: 'Portal Credentials', icon: Key, onClick: () => onCredentials && onCredentials(employee) },
@@ -15,17 +19,23 @@ export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials
   ];
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm hover:shadow-md transition-all duration-200 relative group flex flex-col justify-between">
+    <div
+      className={`rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-200 relative group flex flex-col justify-between border ${
+        isRelieved
+          ? 'bg-slate-50/80 dark:bg-slate-900/70 border-rose-200/80 dark:border-rose-900/50 opacity-85'
+          : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800/80'
+      }`}
+    >
       <div>
         {/* Header with avatar & options */}
         <div className="flex items-start justify-between">
-          <Avatar src={employee.avatar} name={employee.name} size="lg" status="online" />
+          <Avatar src={employee.avatar} name={employee.name} size="lg" status={isRelieved ? undefined : 'online'} />
           <div className="flex items-center gap-1.5">
             <Badge
-              variant={employee.status === 'active' ? 'success' : employee.status === 'leave' ? 'warning' : 'neutral'}
+              variant={isRelieved ? 'danger' : isActive ? 'success' : 'neutral'}
               size="sm"
             >
-              {employee.status}
+              {isRelieved ? 'Relieved' : (employee.status || 'Active')}
             </Badge>
             <Dropdown
               trigger={

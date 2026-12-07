@@ -1,22 +1,63 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { clsx as cn } from 'clsx';
 
+let activeFullScreenLoaders = 0;
+
+export const dismissAppPreloaderIfIdle = () => {
+  if (typeof document === 'undefined' || activeFullScreenLoaders > 0) return;
+  const preloader = document.getElementById('app-preloader');
+  if (preloader) {
+    preloader.remove();
+  }
+};
+
 export const Loading = ({ message = 'Loading data...', fullScreen = false, className = '' }) => {
+  useEffect(() => {
+    if (!fullScreen) return;
+    activeFullScreenLoaders += 1;
+    return () => {
+      activeFullScreenLoaders = Math.max(0, activeFullScreenLoaders - 1);
+      if (activeFullScreenLoaders === 0) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(dismissAppPreloaderIfIdle);
+        });
+      }
+    };
+  }, [fullScreen]);
+
+  const isConnect = String(message || '').trim().toLowerCase() === 'connect';
+
   const content = (
-    <div className={cn('flex flex-col items-center justify-center p-8 text-center space-y-3 animate-smooth-fade', className)}>
-      <div className="relative">
-        <div className="w-12 h-12 rounded-full border-4 border-primary-500/20 border-t-primary-600 animate-spin" />
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-4 h-4 rounded-full bg-primary-500 animate-ping opacity-50" />
-        </div>
+    <div className={cn('sk-card', className)}>
+      <div className="sk-orbit" aria-hidden="true">
+        <div className="sk-ring-outer" />
+        <div className="sk-ring-inner" />
+        <div className="sk-core" />
       </div>
-      {message && <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 tracking-wide">{message}</p>}
+      {isConnect ? (
+        <div className="sk-word" aria-label="Connect">
+          <span>C</span>
+          <span>o</span>
+          <span>n</span>
+          <span>n</span>
+          <span>e</span>
+          <span>c</span>
+          <span>t</span>
+        </div>
+      ) : (
+        message && <span className="sk-brand">{message}</span>
+      )}
+      <div className="sk-bar" aria-hidden="true" />
     </div>
   );
 
   if (fullScreen) {
+    // Keep the initial HTML preloader seamlessly visible without resetting the spinner or blinking
+    if (typeof document !== 'undefined' && document.getElementById('app-preloader')) {
+      return null;
+    }
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/80 dark:bg-slate-950/80 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E2657]">
         {content}
       </div>
     );

@@ -22,16 +22,25 @@ export const EmployeeTable = ({
             <th className="py-3.5 px-4">Department & Role</th>
             <th className="py-3.5 px-4">Location</th>
             <th className="py-3.5 px-4">Annual LPA</th>
+            <th className="py-3.5 px-4">Status</th>
             <th className="py-3.5 px-4 text-right">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
           {employees.map((emp) => {
+            const statusLower = String(emp.status || 'Active').trim().toLowerCase();
+            const isRelieved = ['relieved', 'inactive', 'terminated', 'resigned'].includes(statusLower);
+            const isActive = statusLower === 'active';
+
             return (
               <tr
                 key={emp.id}
                 onClick={() => onView && onView(emp)}
-                className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
+                className={`transition-colors group cursor-pointer ${
+                  isRelieved
+                    ? 'bg-rose-50/30 dark:bg-rose-950/10 hover:bg-rose-50/60 dark:hover:bg-rose-950/20 opacity-85'
+                    : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                }`}
               >
                 {/* Employee info */}
                 <td className="py-3.5 px-4">
@@ -62,6 +71,21 @@ export const EmployeeTable = ({
                   {emp.salary !== undefined && emp.salary !== null && emp.salary !== '' && !isNaN(emp.salary)
                     ? `${emp.salary} LPA`
                     : 'N/A'}
+                </td>
+
+                {/* Status */}
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <span
+                    className={`font-semibold text-xs capitalize ${
+                      isRelieved
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : isActive
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {isRelieved ? 'Relieved' : (emp.status || 'Active')}
+                  </span>
                 </td>
 
                 {/* Direct Action Icons without scrolling dropdown */}

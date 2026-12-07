@@ -357,6 +357,18 @@ export const ChatWindow = ({
     });
   }, [messages]);
 
+  const INITIAL_VISIBLE_COUNT = 60;
+  const [visibleMessageCount, setVisibleMessageCount] = useState(INITIAL_VISIBLE_COUNT);
+
+  useEffect(() => {
+    setVisibleMessageCount(INITIAL_VISIBLE_COUNT);
+  }, [conversation?.id]);
+
+  const visibleMessages = useMemo(() => {
+    if (sortedMessages.length <= visibleMessageCount) return sortedMessages;
+    return sortedMessages.slice(-visibleMessageCount);
+  }, [sortedMessages, visibleMessageCount]);
+
   // #livekit - Fast, memoized check for whether a given sender ID belongs to current user
   const isSenderMe = useCallback((senderId) => {
     if (!senderId) return false;
@@ -1818,7 +1830,7 @@ export const ChatWindow = ({
 
   if (!conversation) {
     return (
-      <div className="flex-1 hidden sm:flex flex-col items-center justify-center p-8 text-center bg-slate-50/50 dark:bg-slate-900/50">
+      <div className="flex-1 hidden md:flex flex-col items-center justify-center p-8 text-center bg-slate-50/50 dark:bg-slate-900/50">
         <div className="max-w-sm flex flex-col items-center space-y-3">
           <div className="w-14 h-14 rounded-2xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 flex items-center justify-center shadow-sm">
             <MessageSquare className="w-7 h-7" />
@@ -1873,14 +1885,14 @@ export const ChatWindow = ({
       )}
 
       {/* Top Header */}
-      <div className={`p-3 sm:p-3.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0 relative ${isHeaderMenuOpen ? 'z-30' : 'z-20'} shadow-xs`}>
+      <div className={`p-2.5 sm:p-3.5 gap-2 border-b border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0 relative ${isHeaderMenuOpen ? 'z-30' : 'z-20'} shadow-xs`}>
         <div className="flex items-center gap-2 min-w-0">
           {onCloseChat && (
             <button
               type="button"
               onClick={onCloseChat}
               style={{ borderRadius: '100%' }}
-              className="sm:hidden w-8 h-8 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs shrink-0 cursor-pointer"
+              className="md:hidden w-8 h-8 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs shrink-0 cursor-pointer"
               title="Back to chats"
               aria-label="Back to chats"
             >
@@ -2582,13 +2594,23 @@ export const ChatWindow = ({
             onMarkAsRead(conversation.id);
 // CHANGES
           }
-          if (e.currentTarget.scrollTop < 60 && onLoadMoreMessages && !loadingOlder && hasMoreOlder && messages.length >= 20) {
+          if (e.currentTarget.scrollTop < 120 && sortedMessages.length > visibleMessageCount) {
+            const container = e.currentTarget;
+            const prevScrollHeight = container.scrollHeight;
+            const prevScrollTop = container.scrollTop;
+            setVisibleMessageCount((prev) => Math.min(sortedMessages.length, prev + 40));
+            requestAnimationFrame(() => {
+              const newScrollHeight = container.scrollHeight;
+              container.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+            });
+          } else if (e.currentTarget.scrollTop < 60 && onLoadMoreMessages && !loadingOlder && hasMoreOlder && messages.length >= 20) {
             const container = e.currentTarget;
             const prevScrollHeight = container.scrollHeight;
             const prevScrollTop = container.scrollTop;
             const res = onLoadMoreMessages(conversation?.id);
             if (res && typeof res.then === 'function') {
               res.then(() => {
+                setVisibleMessageCount((prev) => prev + 50);
                 requestAnimationFrame(() => {
                   const newScrollHeight = container.scrollHeight;
                   container.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
@@ -2635,7 +2657,7 @@ export const ChatWindow = ({
             </div>
           )
         ) : (
-          sortedMessages.map((msg, index) => {
+          visibleMessages.map((msg, index) => {
             /*
 
             // CHANGES
@@ -2705,12 +2727,15 @@ export const ChatWindow = ({
 
             */
             const isCurrentUser = isSenderMe(msg.senderId);
-            const previousMsg = index > 0 ? sortedMessages[index - 1] : null;
+            const previousMsg = index > 0 ? visibleMessages[index - 1] : null;
             const showSeparator = shouldShowDateSeparator(previousMsg, msg);
             const dateLabel = showSeparator ? formatChatDateSeparator(msg) : null;
 
             return (
-              <React.Fragment key={msg.id}>
+              <div
+                key={msg.id}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 68px' }}
+              >
                 {showSeparator && (
                   <ChatDateSeparator label={dateLabel} />
                 )}
@@ -2734,7 +2759,7 @@ export const ChatWindow = ({
                   /* onStartCall removed */
                   onOpenEditHistory={onOpenEditHistory}
                 />
-              </React.Fragment>
+              </div>
             );
           })
         )}

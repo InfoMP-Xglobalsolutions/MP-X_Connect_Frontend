@@ -153,7 +153,7 @@ export const Login = () => {
       <div className="absolute inset-0 bg-slate-950/35 dark:bg-slate-950/55 backdrop-blur-[1px] pointer-events-none" />
 
       {/* Login Card - Immediately visible at first paint for instant LCP */}
-      <div className="relative z-10 w-full max-w-[360px] px-6 sm:px-7 py-10 sm:py-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-2xl border border-white/60 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-[360px] px-6 sm:px-7 py-10 sm:py-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-[20px] shadow-2xl border border-white/60 dark:border-slate-800">
         {/* Company Name & Brand Logo */}
         <div className="flex items-center justify-center mb-9">
           <Logo
@@ -167,7 +167,7 @@ export const Login = () => {
         {/* Login Form */}
         <form onSubmit={handleLogin} className="space-y-8 pt-3">
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5 text-left">
+            <div className="p-3 rounded-[10px] bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5 text-left">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <p className="font-semibold">{errorMessage}</p>
             </div>
@@ -244,7 +244,7 @@ export const Login = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 rounded-xl bg-[#093e38] hover:bg-[#062c28] dark:bg-[#0d5951] dark:hover:bg-[#0a4640] text-white font-semibold text-sm shadow-md transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed active:scale-[0.99]"
+              className="w-full py-3.5 px-4 rounded-[12px] bg-[#093e38] hover:bg-[#062c28] dark:bg-[#0d5951] dark:hover:bg-[#0a4640] text-white font-semibold text-sm shadow-md transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed active:scale-[0.99]"
             >
               {loading ? (
                 <>

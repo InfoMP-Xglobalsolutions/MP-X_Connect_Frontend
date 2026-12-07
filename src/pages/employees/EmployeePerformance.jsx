@@ -25,7 +25,7 @@ export const EmployeePerformance = () => {
   const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const storedUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('mpx_auth_user') || '{}') : {};
+  const storedUser = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('mpx_auth_user') || '{}') : {};
   const activeRole = (currentUser?.role || storedUser?.role || 'SUPER_ADMIN').toUpperCase();
   const isSuperAdmin = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL'].includes(activeRole);
 

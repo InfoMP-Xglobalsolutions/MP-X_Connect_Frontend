@@ -230,7 +230,7 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
             {employee.attendanceRate !== undefined && employee.attendanceRate !== null ? employee.attendanceRate : 0}%
           </p>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">
-            {employee.totalAttendanceDays ? `${employee.presentDays || 0}/${employee.totalAttendanceDays} days` : '0 days logged'}
+            {employee.totalAttendanceDays ? `${employee.presentDays || 0}/${employee.totalAttendanceDays} working days` : '0 days logged'}
           </span>
         </div>
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-center">
@@ -285,10 +285,28 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
         </div>
         {employee.totalAttendanceDays > 0 && (
           <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
-            <span className="text-slate-400 flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5" /> Attendance Record</span>
+            <span className="text-slate-400 flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5" /> This Month Attendance</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              {employee.presentDays || 0} Present out of {employee.totalAttendanceDays} Days Logged ({employee.attendanceRate}%)
+              {employee.presentDays || 0} / {employee.totalAttendanceDays} Working Days ({employee.attendanceRate}%)
             </span>
+          </div>
+        )}
+        {Array.isArray(employee.monthlyAttendance) && employee.monthlyAttendance.length > 0 && (
+          <div className="py-1.5 border-b border-slate-100 dark:border-slate-800/60 space-y-1.5">
+            <span className="text-slate-400 flex items-center gap-2"><Calendar className="w-3.5 h-3.5" /> Monthly Attendance (Excl. Sat & Sun)</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
+              {employee.monthlyAttendance.map((m) => (
+                <div
+                  key={m.month_key}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-[11px]"
+                >
+                  <span className="font-medium text-slate-600 dark:text-slate-300">{m.month_label}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
+                    {m.present_days}/{m.working_days} days ({m.attendance_rate}%)
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         <div className="flex items-center justify-between py-1">

@@ -66,10 +66,26 @@ export const PerformanceCommandCenter = ({
     }
   }, [showEmployeeSelector]);
 
+  const isSuperAdminRow = (item) => {
+    if (!item) return false;
+    const eid = String(item.id || item.empId || item.employee_id || '').trim().toLowerCase();
+    const role = String(item.jobRole || item.role || item.job_role || '').toUpperCase();
+    const name = String(item.fullName || item.name || item.full_name || '').trim().toLowerCase();
+    const email = String(item.email || item.corporate_email || '').trim().toLowerCase();
+    return (
+      ['admin', 'admin_01', 'super_admin', 'superadmin', '0', 'administrator', 'super administrator'].includes(eid) ||
+      role.includes('SUPER') ||
+      email === 'admin@mpx.com' ||
+      name === 'super administrator'
+    );
+  };
+
   const filteredEmployees = React.useMemo(() => {
     if (!employees || !Array.isArray(employees)) return [];
     const query = employeeSearchQuery.trim().toLowerCase();
-    const sorted = [...employees].sort((a, b) => {
+    const sorted = [...employees]
+      .filter((emp) => !isSuperAdminRow(emp))
+      .sort((a, b) => {
       const nameA = (a.name || a.full_name || '').toLowerCase();
       const nameB = (b.name || b.full_name || '').toLowerCase();
       return nameA.localeCompare(nameB);
@@ -174,10 +190,13 @@ export const PerformanceCommandCenter = ({
       sprint: { text: '0.0%', positive: true, delta: 0 },
       overall: { text: '0.0%', positive: true, delta: 0 },
     },
-    scoreRows = [],
-    rankingRows = [],
+    scoreRows: rawScoreRows = [],
+    rankingRows: rawRankingRows = [],
     departmentData = [],
   } = metrics;
+
+  const scoreRows = rawScoreRows.filter((r) => !isSuperAdminRow(r));
+  const rankingRows = rawRankingRows.filter((r) => !isSuperAdminRow(r));
 
   const METRICS = [
     {
@@ -200,7 +219,9 @@ export const PerformanceCommandCenter = ({
     },
   ];
 
-  const topPerformer = rankingRows[0];
+  const topScore = rankingRows.reduce((max, r) => Math.max(max, Number(r.overall || 0)), 0);
+  const topPerformers = topScore > 0 ? rankingRows.filter((r) => Number(r.overall || 0) === topScore) : [];
+  const topPerformer = topPerformers[0] || null;
   const [isExportingPDF, setIsExportingPDF] = React.useState(false);
 
   // Download functionality - Generates letter pad formatted PDF with charts & scorecard
@@ -230,9 +251,9 @@ export const PerformanceCommandCenter = ({
             id: emp.id || emp.empId || emp.employee_id || `EMP-${idx + 1}`,
             fullName: emp.name || emp.full_name || 'Staff Member',
             department: emp.department || 'General',
-            attendance: 90,
-            sprint: 80,
-            overall: 85,
+            attendance: emp.attendanceRate ?? 0,
+            sprint: 0,
+            overall: emp.kpiScore ?? 0,
           }));
 
       let dataToExport = type === 'selected' && selectedEmployees.length > 0
@@ -630,16 +651,16 @@ export const PerformanceCommandCenter = ({
             </h2>
           </div>
 
-          {topPerformer && (
+          {topPerformers.length > 0 && (
             <div className="flex items-center gap-2.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-xl px-3.5 py-2">
               <Award className="h-5 w-5 text-amber-500 shrink-0" />
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  Top Performer
+                  {topPerformers.length > 1 ? 'Top Performers' : 'Top Performer'}
                 </span>
                 <p className="text-xs font-black text-slate-900 dark:text-slate-100">
-                  {topPerformer.fullName}{' '}
-                  <span className="text-amber-600 font-extrabold ml-1">({topPerformer.overall}/100)</span>
+                  {topPerformers.map((p) => p.fullName).join(', ')}{' '}
+                  <span className="text-amber-600 font-extrabold ml-1">({topScore}/100)</span>
                 </p>
               </div>
             </div>
@@ -654,13 +675,12 @@ export const PerformanceCommandCenter = ({
                 <th className="pb-3 pl-2">Employee</th>
                 <th className="pb-3 text-center">Leave & Attendance</th>
                 <th className="pb-3 text-center">Sprint Velocity</th>
-                <th className="pb-3 text-center">Overall Score</th>
-                <th className="pb-3 pr-2 text-right">Rating</th>
+                <th className="pb-3 pr-2 text-center">Overall Score</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
               {rankingRows.map((row, idx) => {
-                const isTop = idx === 0 && topPerformer && topPerformer.id === row.id;
+                const isTop = topScore > 0 && Number(row.overall || 0) === topScore;
                 return (
                   <tr
                     key={row.id || idx}
@@ -687,34 +707,20 @@ export const PerformanceCommandCenter = ({
                       </div>
                     </td>
                     <td className="py-3 text-center">
-                      <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 font-bold text-xs">
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">
                         {row.attendance}%
                       </span>
                     </td>
                     <td className="py-3 text-center">
-                      <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 font-bold text-xs">
+                      <span className="text-amber-600 dark:text-amber-400 font-bold text-xs">
                         {row.sprint}%
                       </span>
                     </td>
-                    <td className="py-3 text-center">
+                    <td className="py-3 pr-2 text-center">
                       <span className="text-sm font-black text-slate-900 dark:text-slate-100">
                         {row.overall}
                       </span>
                       <span className="text-[10px] text-slate-400 font-normal"> / 100</span>
-                    </td>
-                    <td className="py-3 pr-2 text-right">
-                      <Badge
-                        variant={row.overall >= 80 ? 'success' : row.overall >= 60 ? 'primary' : 'warning'}
-                        size="sm"
-                      >
-                        {row.overall >= 90
-                          ? 'Excellent'
-                          : row.overall >= 75
-                          ? 'Good'
-                          : row.overall >= 60
-                          ? 'Satisfactory'
-                          : 'Needs Focus'}
-                      </Badge>
                     </td>
                   </tr>
                 );

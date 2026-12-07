@@ -232,7 +232,7 @@ export const Dashboard = () => {
 
   const fetchAttendanceData = async () => {
     try {
-      if (!localStorage.getItem('mpx_auth_token')) return;
+      if (!sessionStorage.getItem('mpx_auth_token')) return;
       let data;
       try {
         data = await api.get('/api/employees/attendance/today');
@@ -405,7 +405,7 @@ export const Dashboard = () => {
     if (attendanceActionLoading) return;
     try {
       setAttendanceActionLoading(true);
-      if (!localStorage.getItem('mpx_auth_token')) {
+      if (!sessionStorage.getItem('mpx_auth_token')) {
         throw new Error('Not authenticated. Please login again.');
       }
 
@@ -809,7 +809,7 @@ export const Dashboard = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-              Executive Dashboard
+              Business Overview
             </h1>
           </div>
         </div>

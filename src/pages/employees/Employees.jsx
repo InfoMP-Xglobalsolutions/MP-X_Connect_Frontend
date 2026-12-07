@@ -21,7 +21,6 @@ import {
   updateEmployee,
   deleteEmployee,
   resetEmployeePassword,
-  generateSecurePassword,
   setFilterDepartment,
   setSearchQuery,
 } from '../../store/slices/employeeSlice';
@@ -61,8 +60,8 @@ export const Employees = () => {
         const employees = (Array.isArray(data) ? data : [])
           .filter((emp) => !isSuperAdminEmployee(emp))
           .map((employee) => {
-          // Use backend temporary_password if present, otherwise fallback
-          const tempPassword = employee.temporary_password || generateSecurePassword();
+          // Use backend temporary_password only if present (do not fabricate a random password when already changed)
+          const tempPassword = employee.temporary_password || "";
 
           // Get role-based permissions
           const roleKey = (employee.job_role || "Employee").toUpperCase();
@@ -125,12 +124,14 @@ export const Employees = () => {
             avatar: employee.avatar || "",
 
             password: tempPassword,
+            passwordChanged: Boolean(employee.password_changed),
 
             joinDate: joinDate,
             createdAt: employee.created_at || '',
             attendanceRate: employee.attendance_rate !== undefined ? employee.attendance_rate : 0,
             totalAttendanceDays: employee.total_attendance_days || 0,
             presentDays: employee.present_days || 0,
+            monthlyAttendance: Array.isArray(employee.monthly_attendance) ? employee.monthly_attendance : [],
             performanceScore: employee.performance_score !== undefined ? employee.performance_score : (employee.kpi_score || 0),
             kpiScore: employee.kpi_score !== undefined ? employee.kpi_score : (employee.performance_score || 0),
             performanceRating: employee.performance_rating || '',
@@ -410,11 +411,13 @@ export const Employees = () => {
       filterDepartment === 'All Departments' ||
       emp.department.toLowerCase() === filterDepartment.toLowerCase();
 
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      emp.location.toLowerCase().includes(searchQuery.toLowerCase());
+      String(emp.empId || emp.id || '').toLowerCase().includes(q) ||
+      (emp.name || '').toLowerCase().includes(q) ||
+      (emp.email || '').toLowerCase().includes(q) ||
+      (emp.role || '').toLowerCase().includes(q) ||
+      (emp.location || '').toLowerCase().includes(q);
 
     return matchesDept && matchesSearch;
   });
@@ -671,7 +674,7 @@ export const Employees = () => {
       const res = await api.post(`/api/employees/${id}/reset-password`, { new_password: newPass });
       const finalPass = res.temporary_password || newPass;
       dispatch(resetEmployeePassword({ id, newPassword: finalPass }));
-      setCredentialsEmployee(prev => prev ? { ...prev, password: finalPass } : null);
+      setCredentialsEmployee(prev => prev ? { ...prev, password: finalPass, passwordChanged: false } : null);
       return finalPass;
     } catch (err) {
       console.error('Failed to reset password in backend:', err);

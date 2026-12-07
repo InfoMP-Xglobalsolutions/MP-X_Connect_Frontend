@@ -148,7 +148,7 @@ export const Navbar = () => {
 
   const fetchAttendance = async () => {
     try {
-      if (!localStorage.getItem('mpx_auth_token')) return;
+      if (!sessionStorage.getItem('mpx_auth_token')) return;
 // CHANGES
       let data;
 // CHANGES
@@ -352,7 +352,7 @@ export const Navbar = () => {
   const handleAttendanceAction = async (endpoint, label, payload = {}) => {
     try {
       setAttendanceLoading(true);
-      if (!localStorage.getItem('mpx_auth_token')) {
+      if (!sessionStorage.getItem('mpx_auth_token')) {
         throw new Error('Not authenticated. Please login again.');
       }
 
@@ -745,8 +745,8 @@ export const Navbar = () => {
     <>
       <header
         className={cn(
-          "fixed top-0 right-0 z-30 h-16 bg-[#2E2657] border-b border-white/10 px-3 sm:px-6 flex items-center justify-between transition-[left,right] duration-300 ease-in-out text-white shadow-xs",
-          hasSubmenu ? "left-0 lg:left-[278px]" : "left-0 lg:left-[68px]"
+          "fixed top-0 right-0 left-0 lg:left-[68px] z-30 h-16 pr-3 sm:pr-6 pl-3 sm:pl-6 flex items-center justify-between transition-[padding-left,background-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] text-white",
+          hasSubmenu ? "lg:pl-[234px] bg-[#433C68]" : "lg:pl-6 bg-[#2E2657]"
         )}
       >
       {/* Left: Mobile Toggle & Project Brand Title (When Sub-sidebar is collapsed/not open) */}
@@ -756,7 +756,7 @@ export const Navbar = () => {
           onClick={toggleMobileMenu}
           aria-label="Toggle navigation menu"
           title="Toggle navigation menu"
-          className="lg:hidden p-2 rounded-xl text-[#DEDFE9] hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          className="lg:hidden p-2 rounded-xl text-white hover:bg-white/10 transition-colors shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -774,7 +774,7 @@ export const Navbar = () => {
           <span className="mx-2 font-light text-white/60 select-none text-[15px]">
             |
           </span>
-          <span className="font-medium text-[#DEDFE9]">
+          <span className="font-medium text-white">
             Connect
           </span>
         </div>
@@ -915,7 +915,7 @@ export const Navbar = () => {
         )}
 
         {/* Global Search Bar - Small Icon by Default, Expandable on Click (Beside Chat) */}
-        <div ref={searchRef} className="relative flex items-center min-w-0">
+        <div ref={searchRef} className="relative hidden md:flex items-center min-w-0">
           {!isSearchExpanded ? (
             <button
               type="button"
@@ -923,7 +923,7 @@ export const Navbar = () => {
                 setIsSearchExpanded(true);
                 setTimeout(() => searchInputRef.current?.focus(), 50);
               }}
-              className="p-2 rounded-xl text-[#DEDFE9] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-white hover:bg-white/10 transition-colors cursor-pointer"
               title="Search"
               aria-label="Search"
             >
@@ -1046,7 +1046,7 @@ export const Navbar = () => {
           ref={chatButtonRef}
           type="button"
           onClick={() => setIsChatWidgetOpen((prev) => !prev)}
-          className="relative p-2 rounded-xl text-[#DEDFE9] hover:text-white hover:bg-white/10 transition-colors"
+          className="relative p-2 rounded-xl text-white hover:bg-white/10 transition-colors"
           title="Chat"
           aria-label="Chat"
         >
@@ -1062,11 +1062,11 @@ export const Navbar = () => {
         <button
           type="button"
           onClick={toggleTheme}
-          className="p-2 rounded-xl text-[#DEDFE9] hover:text-white hover:bg-white/10 transition-colors"
+          className="hidden md:inline-flex p-2 rounded-xl text-white hover:bg-white/10 transition-colors"
           title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
-          {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-[#DEDFE9]" />}
+          {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-white" />}
         </button>
 
         {/* Notifications Dropdown */}
@@ -1074,7 +1074,7 @@ export const Navbar = () => {
           <button
             type="button"
             onClick={() => setNotifOpen(prev => !prev)}
-            className="relative p-2 rounded-xl text-[#DEDFE9] hover:text-white hover:bg-white/10 transition-colors"
+            className="relative p-2 rounded-xl text-white hover:bg-white/10 transition-colors"
             title="Notifications"
             aria-label="Notifications"
           >

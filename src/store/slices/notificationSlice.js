@@ -3,7 +3,7 @@ import { createSlice } from '@reduxjs/toolkit';
 const getCurrentUserKey = (passedKey) => {
   if (passedKey) return passedKey;
   try {
-    const saved = localStorage.getItem('mpx_auth_user');
+    const saved = sessionStorage.getItem('mpx_auth_user');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed?.role === 'SUPER_ADMIN' || parsed?.role === 'ADMIN') return 'ADMIN';

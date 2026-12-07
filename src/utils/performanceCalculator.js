@@ -513,27 +513,6 @@ export const calculateEmployeeAttendanceScore = (
     }
   }
 
-  // Baseline fallback for active employees with zero recorded infractions:
-  // If an active employee has no attendance/leave records recorded yet in the system,
-  // their baseline attendance performance is 100% in good standing instead of an artificial 0%.
-  if (!result.hasActivity) {
-    const empStatus = normalizeText(employee?.employment_status || employee?.status || 'active');
-    const isActive = empStatus === 'active' || empStatus === '';
-    if (isActive) {
-      return {
-        score: 100,
-        totalEarnedHours: STANDARD_WORK_HOURS_PER_DAY,
-        totalExpectedHours: STANDARD_WORK_HOURS_PER_DAY,
-        presentCount: 0,
-        leaveCount: 0,
-        absentCount: 0,
-        totalAccountable: 0,
-        hasActivity: false,
-        isBaseline: true,
-      };
-    }
-  }
-
   return result;
 };
 
@@ -609,7 +588,7 @@ export const calculateWorkforceAttendanceScore = (
     if (expectedHours > 0) {
       return Math.min(100, Math.round((earnedHours / expectedHours) * 1000) / 10);
     }
-    return 100; // Default active baseline
+    return 0;
   }
 
   const results = employees.map((emp) =>
@@ -618,7 +597,7 @@ export const calculateWorkforceAttendanceScore = (
 
   const activeResults = results.filter((r) => r.hasActivity);
   if (!activeResults.length) {
-    return 100;
+    return 0;
   }
 
   const sumScores = activeResults.reduce((acc, r) => acc + r.score, 0);

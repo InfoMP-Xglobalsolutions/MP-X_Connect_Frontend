@@ -13,7 +13,7 @@ export const ProtectedRoute = ({ allowedRoles = [], moduleKey, noLayout = false 
   }
 
   return (
-    <Suspense fallback={<Loading fullScreen message="Loading workspace..." />}>
+    <Suspense fallback={<Loading fullScreen message="Connect" />}>
       <ProtectedRouteContent
         allowedRoles={allowedRoles}
         moduleKey={moduleKey}

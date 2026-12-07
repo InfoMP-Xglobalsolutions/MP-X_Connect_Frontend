@@ -1202,8 +1202,8 @@ export const LeaveManagement = () => {
                 ? 'No requests match the selected status, month, or search filters. Try adjusting your filters.'
                 : 'All upcoming vacation, sick leave, and time-off applications will be tracked here.'
             }
-            actionLabel={statusFilter !== 'all' || monthFilter !== 'all' || searchQuery ? 'Reset Filters' : (!isSuperAdmin ? 'Apply for Leave' : undefined)}
-            onAction={statusFilter !== 'all' || monthFilter !== 'all' || searchQuery ? () => { setStatusFilter('all'); setMonthFilter('all'); setSearchQuery(''); } : (!isSuperAdmin ? () => { setFormError(''); setIsModalOpen(true); } : undefined)}
+            actionLabel={!(statusFilter !== 'all' || monthFilter !== 'all' || searchQuery) && !isSuperAdmin ? 'Apply for Leave' : undefined}
+            onAction={!(statusFilter !== 'all' || monthFilter !== 'all' || searchQuery) && !isSuperAdmin ? () => { setFormError(''); setIsModalOpen(true); } : undefined}
           />
         </div>
       )}

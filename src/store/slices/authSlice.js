@@ -18,7 +18,7 @@ export const SUPER_ADMIN_USER = {
 // Get logged-in user from browser storage
 const getInitialUser = () => {
   try {
-    const savedUser = localStorage.getItem('mpx_auth_user');
+    const savedUser = sessionStorage.getItem('mpx_auth_user');
 
     if (savedUser) {
       return JSON.parse(savedUser);
@@ -35,7 +35,7 @@ const getInitialUser = () => {
 // Get JWT token from browser storage
 const getInitialToken = () => {
   try {
-    return localStorage.getItem('mpx_auth_token') || null;
+    return sessionStorage.getItem('mpx_auth_token') || null;
   } catch (error) {
     console.error('Failed to load token:', error);
     return null;
@@ -114,11 +114,11 @@ const authSlice = createSlice({
       state.error = null;
 
 
-      // Save user and JWT in localStorage
+      // Save user and JWT in sessionStorage (per-tab session)
 
       try {
 
-        localStorage.setItem(
+        sessionStorage.setItem(
           'mpx_auth_user',
           JSON.stringify(state.user)
         );
@@ -126,14 +126,14 @@ const authSlice = createSlice({
 
         if (state.token) {
 
-          localStorage.setItem(
+          sessionStorage.setItem(
             'mpx_auth_token',
             state.token
           );
 
         } else {
 
-          localStorage.removeItem(
+          sessionStorage.removeItem(
             'mpx_auth_token'
           );
 
@@ -170,13 +170,10 @@ const authSlice = createSlice({
 
       try {
 
-        localStorage.removeItem(
-          'mpx_auth_user'
-        );
-
-        localStorage.removeItem(
-          'mpx_auth_token'
-        );
+        sessionStorage.removeItem('mpx_auth_user');
+        sessionStorage.removeItem('mpx_auth_token');
+        localStorage.removeItem('mpx_auth_user');
+        localStorage.removeItem('mpx_auth_token');
 
       } catch (error) {
 
@@ -240,7 +237,7 @@ const authSlice = createSlice({
 
       try {
 
-        localStorage.setItem(
+        sessionStorage.setItem(
           'mpx_auth_user',
           JSON.stringify(state.user)
         );
@@ -284,7 +281,7 @@ const authSlice = createSlice({
 
       try {
 
-        localStorage.setItem(
+        sessionStorage.setItem(
           'mpx_auth_user',
           JSON.stringify(state.user)
         );

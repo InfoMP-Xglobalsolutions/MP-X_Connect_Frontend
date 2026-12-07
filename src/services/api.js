@@ -45,7 +45,7 @@ const apiInstance = axios.create({
 // Request Interceptor
 apiInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('mpx_auth_token');
+    const token = sessionStorage.getItem('mpx_auth_token');
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -61,6 +61,8 @@ apiInstance.interceptors.response.use(
   (response) => response.data,
   (error) => {
     if (error.response?.status === 401) {
+      sessionStorage.removeItem('mpx_auth_token');
+      sessionStorage.removeItem('mpx_auth_user');
       localStorage.removeItem('mpx_auth_token');
       localStorage.removeItem('mpx_auth_user');
 

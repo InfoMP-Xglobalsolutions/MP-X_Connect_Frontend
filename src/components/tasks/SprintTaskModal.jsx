@@ -1592,6 +1592,10 @@ export const SprintTaskModal = ({
             label="Sprint Starting Date"
             name="sprintStartDate"
             type="date"
+            min={isAddMode && !presetSprintInfo ? (() => {
+              const now = new Date();
+              return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            })() : undefined}
             value={formData.sprintStartDate}
             onChange={handleChange}
             required

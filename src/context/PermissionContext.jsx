@@ -153,7 +153,7 @@ export const PermissionProvider = ({ children }) => {
   const [loadingPermissions, setLoadingPermissions] = useState(false);
 
   const fetchPermissions = useCallback(async () => {
-    const token = localStorage.getItem('mpx_auth_token');
+    const token = sessionStorage.getItem('mpx_auth_token');
     if (!token) {
       setLoadingPermissions(false);
       return;

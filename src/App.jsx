@@ -6,7 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ensureAppCssLoaded } from './utils/ensureAppCss';
 import AppRoutes from './routes/AppRoutes';
 import ScrollToTop from './components/common/ScrollToTop';
-import Loading from './components/common/Loading';
+import Loading, { dismissAppPreloaderIfIdle } from './components/common/Loading';
 
 const AuthenticatedProviders = lazy(() =>
   Promise.all([
@@ -29,12 +29,19 @@ const AppShell = () => {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      dismissAppPreloaderIfIdle();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (!isAuthenticated) {
     return <AppRoutes />;
   }
 
   return (
-    <Suspense fallback={<Loading fullScreen message="Loading workspace..." />}>
+    <Suspense fallback={<Loading fullScreen message="Connect" />}>
       <AuthenticatedProviders>
         <AppRoutes />
       </AuthenticatedProviders>

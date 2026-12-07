@@ -118,9 +118,18 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
   const user = authUser || reduxUser;
 
   // 1. Shared Sprint Parameters
-  const initialMonday = snapToMonday(new Date().toISOString().slice(0, 10));
+  const todayStr = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+  const snappedToday = snapToMonday(todayStr);
+  const initialMonday = snappedToday < todayStr ? todayStr : snappedToday;
   const [sprintDuration, setSprintDuration] = useState('2 Weeks');
   const [sprintStartDate, setSprintStartDate] = useState(initialMonday);
+  const [startDateError, setStartDateError] = useState('');
 
   const sprintClosingDate = useMemo(() => {
     return calculateClosingFriday(sprintStartDate, sprintDuration);
@@ -1065,7 +1074,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       </div>
 
       {/* 2. Global Sprint Parameters Card */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 space-y-4">
         <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
           <h2 className="text-sm font-medium uppercase tracking-wider text-slate-900 dark:text-slate-100">
             1. Sprint Duration & Start Date
@@ -1085,11 +1094,24 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
           <Input
             label="Sprint Starting Date (Monday)"
             type="date"
+            min={todayStr}
             value={sprintStartDate}
             disabled={savedEmployees.length > 0}
+            error={startDateError}
             onChange={(e) => {
               const val = e.target.value;
-              setSprintStartDate(val ? snapToMonday(val) : '');
+              if (!val) {
+                setSprintStartDate('');
+                setStartDateError('');
+                return;
+              }
+              if (val < todayStr) {
+                setStartDateError('Past dates are not allowed. Please select today or a future date.');
+                return;
+              }
+              setStartDateError('');
+              const snapped = snapToMonday(val);
+              setSprintStartDate(snapped < todayStr ? val : snapped);
             }}
             required
           />
@@ -1108,7 +1130,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       </div>
 
       {/* 4. Active Employee Configuration Box */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 space-y-6">
         {/* Header of Active Employee */}
         <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="w-full sm:max-w-xs">
@@ -1640,7 +1662,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
 
       {/* 5. ALL SAVED EMPLOYEES & TASKS TABLE ON THE SAME PAGE */}
       {savedEmployees.length > 0 && (
-        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
               <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-100">
@@ -1761,34 +1783,31 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       )}
 
       {/* 6. Action Bar */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-slate-400 font-semibold">Saved Employees:</span>
-              <span className="font-extrabold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+              <span className="font-extrabold text-slate-700 dark:text-slate-200">
                 {grandTotalEmployees}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-slate-400 font-semibold">Total Saved Tasks:</span>
-              <span className="font-extrabold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2.5 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
+              <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
                 {grandTotalTasks}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-slate-400 font-semibold">Total Planned Hours:</span>
-              <span className="font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+              <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                 {grandTotalHours} hrs
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Button variant="secondary" size="md" onClick={onBack} disabled={isSavingPerson}>
-              Back
-            </Button>
-            {savedEmployees.length > 0 && (
+          {savedEmployees.length > 0 && (
+            <div className="flex items-center gap-3">
               <Button
                 variant="primary"
                 size="md"
@@ -1798,8 +1817,8 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
               >
                 Done
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

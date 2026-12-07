@@ -23,15 +23,40 @@
     </script>
   </head>
   <body class="font-sans bg-surface-light dark:bg-surface-dark text-slate-900 dark:text-slate-100 antialiased selection:bg-primary-500 selection:text-white transition-colors duration-200">
-    <div id="root">
-      <div class="sk-root" role="status" aria-label="Loading MPX Connect">
-        <div class="sk-card">
-          <div class="sk-spinner" aria-hidden="true"></div>
-          <span class="sk-brand">MPX Connect</span>
+    <style>
+      .sk-root{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#392f6b 0%,#2E2657 60%,#231c45 100%)}
+      .sk-card{display:flex;flex-direction:column;align-items:center;gap:18px}
+      .sk-orbit{position:relative;width:54px;height:54px;display:flex;align-items:center;justify-content:center}
+      .sk-ring-outer{position:absolute;inset:0;border-radius:9999px;border:2.5px solid rgba(255,255,255,.16);border-top-color:#ffffff;border-right-color:rgba(255,255,255,.75);animation:skSpin .95s cubic-bezier(.55,.15,.45,.85) infinite}
+      .sk-ring-inner{position:absolute;inset:8px;border-radius:9999px;border:2px solid transparent;border-bottom-color:#ffffff;border-left-color:rgba(255,255,255,.55);animation:skSpinRev 1.35s linear infinite}
+      .sk-core{width:10px;height:10px;border-radius:9999px;background:#ffffff;box-shadow:0 0 16px rgba(255,255,255,.8);animation:skCorePulse 1.6s ease-in-out infinite}
+      .sk-word{display:inline-flex;align-items:center;gap:2px;font:700 15px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#ffffff}
+      .sk-word span{display:inline-block;animation:skLetter 1.8s ease-in-out infinite}
+      .sk-word span:nth-child(1){animation-delay:0s}.sk-word span:nth-child(2){animation-delay:.08s}.sk-word span:nth-child(3){animation-delay:.16s}.sk-word span:nth-child(4){animation-delay:.24s}.sk-word span:nth-child(5){animation-delay:.32s}.sk-word span:nth-child(6){animation-delay:.40s}.sk-word span:nth-child(7){animation-delay:.48s}
+      .sk-brand{font:700 14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.22em;text-transform:uppercase;background:linear-gradient(90deg,rgba(255,255,255,.65) 0%,#ffffff 50%,rgba(255,255,255,.65) 100%);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:skShimmer 1.6s linear infinite}
+      .sk-bar{position:relative;width:116px;height:2.5px;border-radius:9999px;background:rgba(255,255,255,.16);overflow:hidden}
+      .sk-bar::after{content:"";position:absolute;inset:0;width:45%;border-radius:9999px;background:linear-gradient(90deg,transparent,#ffffff,transparent);animation:skBarSlide 1.35s cubic-bezier(.4,0,.2,1) infinite}
+      @keyframes skSpin{to{transform:rotate(360deg)}}
+      @keyframes skSpinRev{to{transform:rotate(-360deg)}}
+      @keyframes skCorePulse{0%,100%{transform:scale(.85);opacity:.75}50%{transform:scale(1.18);opacity:1}}
+      @keyframes skLetter{0%,100%{opacity:.55;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px);text-shadow:0 0 12px rgba(255,255,255,.65)}}
+      @keyframes skShimmer{0%{background-position:200% center}100%{background-position:-200% center}}
+      @keyframes skBarSlide{0%{transform:translateX(-110%)}100%{transform:translateX(240%)}}
+    </style>
+    <div id="app-preloader" class="sk-root" role="status" aria-label="Connect">
+      <div class="sk-card">
+        <div class="sk-orbit" aria-hidden="true">
+          <div class="sk-ring-outer"></div>
+          <div class="sk-ring-inner"></div>
+          <div class="sk-core"></div>
         </div>
+        <div class="sk-word" aria-label="Connect">
+          <span>C</span><span>o</span><span>n</span><span>n</span><span>e</span><span>c</span><span>t</span>
+        </div>
+        <div class="sk-bar" aria-hidden="true"></div>
       </div>
-      <style>.sk-root{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff}.dark .sk-root{background:#020617}.sk-card{display:flex;flex-direction:column;align-items:center;gap:12px}.sk-spinner{width:34px;height:34px;border-radius:9999px;border:3px solid rgba(15,23,42,.15);border-top-color:#093e38;animation:skSpin .7s linear infinite}.dark .sk-spinner{border-color:rgba(255,255,255,.15);border-top-color:#34d399}.sk-brand{font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#334155}.dark .sk-brand{color:#cbd5e1}@keyframes skSpin{to{transform:rotate(360deg)}}</style>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

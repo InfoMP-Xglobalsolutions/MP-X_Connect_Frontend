@@ -75,7 +75,7 @@ export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, no
     return noLayout ? (
       <Outlet />
     ) : (
-      <Suspense fallback={<Loading fullScreen message="Loading workspace..." />}>
+      <Suspense fallback={<Loading fullScreen message="Connect" />}>
         <DashboardLayout>
           <Outlet />
         </DashboardLayout>
@@ -105,7 +105,7 @@ export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, no
   }
 
   return (
-    <Suspense fallback={<Loading fullScreen message="Loading workspace..." />}>
+    <Suspense fallback={<Loading fullScreen message="Connect" />}>
       <DashboardLayout>
         <Outlet />
       </DashboardLayout>

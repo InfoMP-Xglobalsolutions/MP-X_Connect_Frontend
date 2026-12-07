@@ -1059,7 +1059,7 @@ export const ConversationList = ({
   };
 
   return (
-    <div className={`flex flex-col h-full border-r border-slate-200/80 dark:border-slate-800/80 w-full sm:w-[410px] md:w-[425px] lg:w-[440px] bg-white dark:bg-slate-900 shrink-0 relative ${activeId ? 'hidden sm:flex' : 'flex'}`}>
+    <div className={`flex flex-col h-full border-r border-slate-200/80 dark:border-slate-800/80 w-full md:w-[320px] lg:w-[350px] xl:w-[390px] bg-white dark:bg-slate-900 shrink-0 relative ${activeId ? 'hidden md:flex' : 'flex'}`}>
       {/* Header with Title and More Options (⋮) Dropdown */}
       <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
         {isSelectionMode ? (

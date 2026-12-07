@@ -49,6 +49,7 @@ export const Attendance = () => {
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
   const employeeDropdownRef = useRef(null);
   const employeeSearchInputRef = useRef(null);
+  const employeeListRef = useRef(null);
   const [directoryEmployees, setDirectoryEmployees] = useState([]);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [governmentHolidays, setGovernmentHolidays] = useState([]);
@@ -151,12 +152,15 @@ export const Attendance = () => {
   }, []);
 
   useEffect(() => {
-    if (isEmployeeDropdownOpen) {
-      const timer = setTimeout(() => {
-        employeeSearchInputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
-    }
+    if (!isEmployeeDropdownOpen) return;
+
+    const timer = setTimeout(() => {
+      employeeSearchInputRef.current?.focus();
+    }, 50);
+
+    return () => {
+      clearTimeout(timer);
+    };
   }, [isEmployeeDropdownOpen]);
 
   const isSuperAdminEmployee = (emp) => {
@@ -197,7 +201,7 @@ export const Attendance = () => {
   const fetchAttendance = async () => {
     try {
       setLoading(true);
-      if (!localStorage.getItem('mpx_auth_token')) {
+      if (!sessionStorage.getItem('mpx_auth_token')) {
         throw new Error('Not authenticated. Please login again.');
       }
 
@@ -250,7 +254,7 @@ export const Attendance = () => {
       setLoading(true);
       setActionMessage('');
 
-      if (!localStorage.getItem('mpx_auth_token')) {
+      if (!sessionStorage.getItem('mpx_auth_token')) {
         throw new Error('Not authenticated. Please login again.');
       }
 
@@ -948,7 +952,7 @@ ${reviewerName}`;
       </div>
 
       {/* Monthly Attendance Summary (Houses Common Filter for all sections) */}
-      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 shadow-sm">
         <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-medium text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -980,7 +984,7 @@ ${reviewerName}`;
                 </button>
 
                 {isEmployeeDropdownOpen && (
-                  <div className="absolute right-0 z-50 mt-1.5 w-72 max-w-[90vw] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden animate-slide-up">
+                  <div className="absolute right-0 z-20 mt-1.5 w-72 max-w-[90vw] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden animate-slide-up">
                     {/* Search Input Box */}
                     <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
                       <div className="relative">
@@ -1006,7 +1010,10 @@ ${reviewerName}`;
                     </div>
 
                     {/* Employee List */}
-                    <div className="max-h-60 overflow-y-auto divide-y divide-slate-100/60 dark:divide-slate-800/40 p-1">
+                    <div
+                      ref={employeeListRef}
+                      className="max-h-48 overflow-y-auto overscroll-contain divide-y divide-slate-100/60 dark:divide-slate-800/40 p-1"
+                    >
                       {/* "All Employees" option */}
                       {(!employeeSearchQuery || 'all employees'.includes(employeeSearchQuery.toLowerCase())) && (
                         <button

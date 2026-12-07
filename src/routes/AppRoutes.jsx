@@ -7,11 +7,10 @@ import Login from '../pages/auth/Login';
 
 const ProtectedRoute = lazy(() => import('./ProtectedRoute'));
 
-// Public & Auth Pages (Forgot/Reset/Unauthorized/NotFound stay lazy)
+// Public & Auth Pages (Forgot/Reset/Unauthorized stay lazy)
 const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('../pages/auth/ResetPassword'));
 const Unauthorized = lazy(() => import('../pages/auth/Unauthorized'));
-const NotFound = lazy(() => import('../pages/auth/NotFound'));
 
 // Dashboard Pages
 const Dashboard = lazy(() => import('../pages/dashboard/Dashboard'));
@@ -98,7 +97,7 @@ const RootRedirect = () => {
 
 export const AppRoutes = () => {
   return (
-    <Suspense fallback={<Loading fullScreen message="Loading module..." />}>
+    <Suspense fallback={<Loading fullScreen message="Connect" />}>
       <Routes>
 
       {/* =====================================================
@@ -183,6 +182,9 @@ export const AppRoutes = () => {
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'EMPLOYEE']} moduleKey="messages" noLayout />}>
         <Route path="/messages" element={<Messages />} />
+        <Route path="/messages/*" element={<Messages />} />
+        <Route path="/chat" element={<Navigate to="/messages" replace />} />
+        <Route path="/chat/*" element={<Navigate to="/messages" replace />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'EMPLOYEE']} moduleKey="notifications" />}>
@@ -266,17 +268,17 @@ export const AppRoutes = () => {
           <Route path="roles" element={<RolesPermissions />} />
           <Route path="integrations" element={<IntegrationSettings />} />
           <Route path="about" element={<AboutSettings />} />
-          <Route path="*" element={<Navigate to="/404" replace />} />
+          <Route path="*" element={<Navigate to="/settings/general" replace />} />
         </Route>
       </Route>
 
 
       {/* =====================================================
-          FALLBACK / NOT FOUND
+          FALLBACK / REDIRECT (NO 404 PAGE)
       ===================================================== */}
 
-      <Route path="/404" element={<NotFound />} />
-      <Route path="*" element={<NotFound />} />
+      <Route path="/404" element={<RootRedirect />} />
+      <Route path="*" element={<RootRedirect />} />
 
       </Routes>
     </Suspense>

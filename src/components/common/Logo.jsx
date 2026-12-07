@@ -13,6 +13,7 @@ export const Logo = ({
   titleClassName = '',
   subClassName = '',
   onWhiteBackground = false,
+  onDarkBackground = false,
 }) => {
   // Dimension sizing map with explicit pixel widths and heights
   const sizeMap = {
@@ -30,7 +31,7 @@ export const Logo = ({
       {/* Vector Animated Mark */}
       <svg
         className={cn('mpx-logo-mark', currentSize.mark, markClassName)}
-        viewBox="0 0 1062 880"
+        viewBox={symbolOnly ? "240 120 660 720" : "0 0 1062 880"}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         style={{ flexShrink: 0 }}
@@ -51,8 +52,8 @@ export const Logo = ({
         <g className="mpx-bridge">
           <path
             d="M 318 760 L 318 245 Q 318 206, 350 206 C 440 230, 520 323, 605 323 C 690 323, 770 260, 808 238 Q 828 226, 828 250 L 828 625 Q 828 643, 802 643 Q 776 643, 776 625 L 776 322 C 730 338, 670 370, 605 370 C 540 370, 460 325, 390 295 L 390 760 Q 390 788, 354 788 Q 318 788, 318 760 Z"
-            fill="#0e306d"
-            className={onWhiteBackground ? "" : "dark:fill-[#60A5FA]"}
+            fill={onDarkBackground ? "#ffffff" : "#0e306d"}
+            className={onWhiteBackground || onDarkBackground ? "" : "dark:fill-[#60A5FA]"}
           />
         </g>
 

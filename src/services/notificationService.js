@@ -15,7 +15,7 @@ export const notificationService = {
     let u = user;
     if (!u) {
       try {
-        const saved = JSON.parse(localStorage.getItem('mpx_auth_user') || '{}');
+        const saved = JSON.parse(sessionStorage.getItem('mpx_auth_user') || '{}');
         u = saved?.email || saved?.username || saved?.name || '';
       } catch (e) {}
     }
@@ -29,7 +29,7 @@ export const notificationService = {
     let r = role;
     if (!u || !r) {
       try {
-        const saved = JSON.parse(localStorage.getItem('mpx_auth_user') || '{}');
+        const saved = JSON.parse(sessionStorage.getItem('mpx_auth_user') || '{}');
         if (!u) u = saved?.email || saved?.username || saved?.name || '';
         if (!r) r = saved?.role || '';
       } catch (e) {}

@@ -46,7 +46,7 @@ export const CalendarView = ({
 }) => {
   const authState = useMemo(() => {
     try {
-      const saved = localStorage.getItem('mpx_auth_user');
+      const saved = sessionStorage.getItem('mpx_auth_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;

@@ -193,6 +193,7 @@ const employeeSlice = createSlice({
 
                 state.employees[index].password =
                     newPassword;
+                state.employees[index].passwordChanged = false;
 
             }
 

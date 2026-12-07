@@ -1670,63 +1670,45 @@ export const CompactChatWidget = ({
     // Real-time messages_read listener to update sender's message ticks to read
     // CHANGES
     const unsubRead = realtimeMessageService.on('messages_read', (data) => {
-      // CHANGES
       const convId = data?.conversation_id;
-      // CHANGES
-      if (!convId) return;
-      // CHANGES
-      if (selectedConversation && String(convId) === String(selectedConversation.id)) {
-        // CHANGES
-        const isAllRead = data.is_all_read !== false;
-        // CHANGES
-        setMessages((prev) =>
-          // CHANGES
-          prev.map((m) => {
-            // CHANGES
-            const isMine =
-              // CHANGES
-              String(m.senderId || '').toLowerCase() === String(currentUserId || '').toLowerCase() ||
-              // CHANGES
-              ADMIN_ALIASES.includes(String(m.senderId || '').toLowerCase());
-            // CHANGES
-            if (isMine) {
-              // CHANGES
-              if (isAllRead) {
-                // CHANGES
-                return {
-                  // CHANGES
-                  ...m,
-                  // CHANGES
-                  isRead: true,
-                  // CHANGES
-                  status: 'seen',
-                  // CHANGES
-                  readAt: data.read_at || m.readAt || new Date().toISOString(),
-                // CHANGES
-                };
-              // CHANGES
-              } else if (m.status === 'sent') {
-                // CHANGES
-                return {
-                  // CHANGES
-                  ...m,
-                  // CHANGES
-                  status: 'delivered',
-                // CHANGES
-                };
-              // CHANGES
-              }
-            // CHANGES
-            }
-            // CHANGES
-            return m;
-          // CHANGES
-          })
-        // CHANGES
-        );
-      // CHANGES
+      if (!convId || !selectedConversation) return;
+      if (data?.reader_id && String(data.reader_id).toLowerCase() === String(currentUserId || '').toLowerCase()) {
+        return;
       }
-    // CHANGES
+
+      const normA = String(convId).replace(/^conv_/, '').toLowerCase();
+      const normB = String(selectedConversation.id || '').replace(/^conv_/, '').toLowerCase();
+      const isMatch = normA === normB || (normA.includes('dm_') && normB.includes('dm_') && normA.split('dm_').pop() === normB.split('dm_').pop());
+
+      if (isMatch) {
+        const isAllRead = data.is_all_read !== false;
+        const currLower = String(currentUserId || '').toLowerCase();
+        const currIsAdmin = ADMIN_ALIASES.includes(currLower);
+        setMessages((prev) =>
+          prev.map((m) => {
+            const senderLower = String(m.senderId || m.sender_id || '').toLowerCase();
+            const isMine =
+              senderLower === currLower ||
+              (currIsAdmin && ADMIN_ALIASES.includes(senderLower));
+            if (isMine) {
+              if (isAllRead) {
+                return {
+                  ...m,
+                  isRead: true,
+                  status: 'seen',
+                  readAt: data.read_at || m.readAt || new Date().toISOString(),
+                };
+              } else if (m.status === 'sent') {
+                return {
+                  ...m,
+                  status: 'delivered',
+                };
+              }
+            }
+            return m;
+          })
+        );
+      }
     });
 
     // CHANGES

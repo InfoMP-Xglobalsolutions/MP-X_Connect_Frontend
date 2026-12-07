@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Input from '../common/Input';
 import Select from '../common/Select';
+import PhoneInput from '../common/PhoneInput';
 import Button from '../common/Button';
 import { setCustomers } from '../../store/slices/customerSlice';
 import customerService from '../../services/customerService';
@@ -465,7 +466,7 @@ export const CustomerForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
           />
 
           {/* Headquarters Location */}
-          <div className={isOtherIndustry ? 'sm:col-span-1' : 'sm:col-span-2'}>
+          <div className="sm:col-span-1">
             <Input
               label="Headquarters Location"
               name="location"
@@ -523,14 +524,13 @@ export const CustomerForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             error={errors.email}
             placeholder="e.g. billing@company.com"
           />
-          <Input
+          <PhoneInput
             label="Phone Number"
             name="phone"
             value={formData.phone}
             onChange={handleChange}
             required
             error={errors.phone}
-            placeholder="+1 (555) 000-0000"
           />
         </div>
       </div>
