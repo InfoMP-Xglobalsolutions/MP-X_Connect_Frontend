@@ -224,7 +224,7 @@ export const Sidebar = () => {
 
   const handleRailItemClick = (item) => {
     if (item.id === 'messages') {
-      openOrFocusMessages();
+      openOrFocusMessages(navigate);
       return;
     }
 

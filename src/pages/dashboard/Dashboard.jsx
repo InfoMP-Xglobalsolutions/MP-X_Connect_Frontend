@@ -784,7 +784,7 @@ export const Dashboard = () => {
                   target={MESSAGES_WINDOW_NAME}
                   onClick={(e) => {
                     e.preventDefault();
-                    openOrFocusMessages();
+                    openOrFocusMessages(navigate);
                   }}
                   className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs font-semibold text-slate-800 dark:text-slate-200"
                 >

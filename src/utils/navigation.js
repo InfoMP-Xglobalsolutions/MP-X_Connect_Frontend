@@ -47,18 +47,25 @@ export const openOrFocusMessages = (navigate, convId) => {
   }
 
   // 2. Open or focus the named window 'mpx-messages'
+  const fullUrl =
+    typeof window !== 'undefined' && window.location?.origin
+      ? `${window.location.origin}${targetUrl}`
+      : targetUrl;
+
   let msgWin = null;
+  let popupOpened = false;
   try {
-    msgWin = window.open(targetUrl, MESSAGES_WINDOW_NAME);
-    if (msgWin) {
+    msgWin = window.open(fullUrl, MESSAGES_WINDOW_NAME);
+    if (msgWin && !msgWin.closed) {
       msgWin.focus();
+      popupOpened = true;
     }
   } catch (err) {
     console.warn('Failed to open or focus messages window via window.open:', err);
   }
 
-  // 3. Fallback: if window.open was blocked, navigate directly
-  if (!msgWin) {
+  // 3. Fallback: if window.open was blocked, navigate via React Router (avoids full reload / 404)
+  if (!popupOpened) {
     if (navFn) {
       navFn(targetUrl);
     } else {

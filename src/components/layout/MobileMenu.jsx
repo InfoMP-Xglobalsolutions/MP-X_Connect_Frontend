@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Plus, X } from 'lucide-react';
 import { useSidebar } from '../../context/SidebarContext';
@@ -14,6 +14,7 @@ export const MobileMenu = () => {
   const { mobileOpen, closeMobileMenu, openAddEmployeeModal } = useSidebar();
   const { hasPermission } = usePermissions();
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
   const userRole = (user?.role || 'SUPER_ADMIN').toUpperCase();
   const unreadMessageCount = useSelector((state) => state.messages?.unreadCount || 0);
@@ -119,7 +120,7 @@ export const MobileMenu = () => {
                     onClick={(e) => {
                       e.preventDefault();
                       closeMobileMenu();
-                      openOrFocusMessages();
+                      openOrFocusMessages(navigate);
                     }}
                     className={cn(
                       'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors text-[#DEDFE9] hover:bg-white/10 hover:text-white cursor-pointer'
