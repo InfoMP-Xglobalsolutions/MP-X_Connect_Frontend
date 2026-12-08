@@ -62,7 +62,7 @@ export class ErrorBoundary extends React.Component {
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      window.location.href = '/dashboard';
+      window.location.hash = '#/dashboard';
     }
   };
 

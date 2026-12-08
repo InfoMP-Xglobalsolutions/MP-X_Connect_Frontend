@@ -780,7 +780,7 @@ export const Dashboard = () => {
                 </NavLink>
 
                 <a
-                  href="/messages"
+                  href="#/messages"
                   target={MESSAGES_WINDOW_NAME}
                   onClick={(e) => {
                     e.preventDefault();

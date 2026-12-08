@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { HashRouter, useLocation } from 'react-router-dom';
 import { Provider, useSelector } from 'react-redux';
 import { store, ensureDomainReducers } from './store/store';
 import { ThemeProvider } from './context/ThemeContext';
@@ -53,10 +53,10 @@ export function App() {
   return (
     <Provider store={store}>
       <ThemeProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <HashRouter>
           <ScrollToTop />
           <AppShell />
-        </BrowserRouter>
+        </HashRouter>
       </ThemeProvider>
     </Provider>
   );

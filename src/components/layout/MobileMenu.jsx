@@ -115,7 +115,7 @@ export const MobileMenu = () => {
               <div key={item.id} className="space-y-1">
                 {item.id === 'messages' ? (
                   <a
-                    href="/messages"
+                    href="#/messages"
                     target={MESSAGES_WINDOW_NAME}
                     onClick={(e) => {
                       e.preventDefault();

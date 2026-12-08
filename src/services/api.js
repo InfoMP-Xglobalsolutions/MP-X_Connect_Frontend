@@ -66,8 +66,8 @@ apiInstance.interceptors.response.use(
       localStorage.removeItem('mpx_auth_token');
       localStorage.removeItem('mpx_auth_user');
 
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      if (!window.location.hash.includes('#/login') && window.location.pathname !== '/login') {
+        window.location.hash = '#/login';
       }
     }
 

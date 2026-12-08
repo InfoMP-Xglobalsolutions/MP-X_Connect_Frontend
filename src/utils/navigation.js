@@ -47,17 +47,16 @@ export const openOrFocusMessages = (navigate, convId) => {
   }
 
   // 2. Open or focus the named window 'mpx-messages'
-  // Preserve Vite BASE_URL (e.g. GitHub Pages repo subpath) + SPA root-query format (?/messages)
-  // so any static/CDN host serves index.html (200 OK) and restores /messages before React mounts.
-  const rawBase = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  const spaPath = conversationId
-    ? `${basePath}?/messages&conversationId=${encodeURIComponent(conversationId)}`
-    : `${basePath}?/messages`;
-  const fullUrl =
-    typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}${spaPath}`
-      : spaPath;
+  // Use HashRouter URL (#/messages) anchored to current origin+pathname so GitHub Pages,
+  // subpath deployments, and page refreshes NEVER hit server 404.
+  const hashRoute = conversationId
+    ? `#/messages?conversationId=${encodeURIComponent(conversationId)}`
+    : '#/messages';
+  const baseHref =
+    typeof window !== 'undefined' && window.location
+      ? `${window.location.origin}${window.location.pathname}`
+      : '';
+  const fullUrl = `${baseHref}${hashRoute}`;
 
   let msgWin = null;
   let popupOpened = false;
@@ -76,7 +75,7 @@ export const openOrFocusMessages = (navigate, convId) => {
     if (navFn) {
       navFn(targetUrl);
     } else {
-      window.location.href = fullUrl;
+      window.location.hash = hashRoute;
     }
   }
 };
@@ -100,6 +99,12 @@ export const openOrFocusMessages = (navigate, convId) => {
  */
 export const openOrFocusDashboard = (navigate, role) => {
   const dashboardUrl = '/dashboard';
+  const dashboardHash = '#/dashboard';
+  const baseHref =
+    typeof window !== 'undefined' && window.location
+      ? `${window.location.origin}${window.location.pathname}`
+      : '';
+  const fullDashboardUrl = `${baseHref}${dashboardHash}`;
   const dashboardTitle = getDashboardTitle(role);
 
   // 1. Notify any existing Dashboard tabs via BroadcastChannel
@@ -118,8 +123,8 @@ export const openOrFocusDashboard = (navigate, role) => {
   try {
     if (window.opener && !window.opener.closed) {
       if (window.opener.location.origin === window.location.origin) {
-        if (!window.opener.location.pathname.startsWith('/dashboard')) {
-          window.opener.location.href = dashboardUrl;
+        if (!window.opener.location.hash.includes('#/dashboard') && !window.opener.location.pathname.startsWith('/dashboard')) {
+          window.opener.location.hash = dashboardHash;
         }
         window.opener.focus();
         openerHandled = true;
@@ -142,7 +147,7 @@ export const openOrFocusDashboard = (navigate, role) => {
   // 3. Open or focus the named window 'mpx-dashboard'
   let dashWin = null;
   try {
-    dashWin = window.open(dashboardUrl, DASHBOARD_WINDOW_NAME);
+    dashWin = window.open(fullDashboardUrl, DASHBOARD_WINDOW_NAME);
     if (dashWin) {
       dashWin.focus();
     }
@@ -164,7 +169,7 @@ export const openOrFocusDashboard = (navigate, role) => {
     if (navigate) {
       navigate(dashboardUrl);
     } else {
-      window.location.href = dashboardUrl;
+      window.location.hash = dashboardHash;
     }
     return;
   }
@@ -177,7 +182,7 @@ export const openOrFocusDashboard = (navigate, role) => {
       if (navigate) {
         navigate(dashboardUrl);
       } else {
-        window.location.href = dashboardUrl;
+        window.location.hash = dashboardHash;
       }
     }
   }, 150);
