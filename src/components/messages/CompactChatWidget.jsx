@@ -2419,7 +2419,7 @@ export const CompactChatWidget = ({
                     <div
                       key={c.id}
                       onClick={() => setSelectedConversation(c)}
-                      className="px-6 py-3.5 flex items-center gap-3.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group"
+                      className="px-4 sm:px-6 py-3.5 flex items-center gap-3 sm:gap-3.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group"
                     >
                       <Avatar
                         src={convAvatarSrc}

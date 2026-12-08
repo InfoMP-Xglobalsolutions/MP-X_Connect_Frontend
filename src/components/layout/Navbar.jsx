@@ -781,7 +781,7 @@ export const Navbar = () => {
       </div>
 
       {/* Right: Actions, Theme, Notifications & User Menu */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {/* Quick Attendance Punch Buttons (Hidden on Admin pages / for Admin roles) */}
         {showPunchButtons && (
           <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 mr-1 sm:mr-2">
@@ -1085,7 +1085,7 @@ export const Navbar = () => {
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-[calc(100vw-24px)] max-w-sm sm:w-96 rounded-2xl bg-[#2E2657] border border-white/15 shadow-2xl z-50 overflow-hidden animate-slide-up text-white">
+            <div className="fixed left-3 right-3 top-[72px] w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl bg-[#2E2657] border border-white/15 shadow-2xl z-50 overflow-hidden animate-slide-up text-white">
               <div className="p-4 border-b border-white/10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-medium text-white">Notifications</h4>

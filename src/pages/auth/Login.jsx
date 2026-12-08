@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 
 import Logo from '../../components/common/Logo';
-import { clsx as cn } from 'clsx';
 import loginVideo from '../../assets/login_video.mp4';
 
 export const Login = () => {
@@ -22,7 +21,6 @@ export const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [videoActive, setVideoActive] = useState(false);
   const videoRef = useRef(null);
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
@@ -46,28 +44,15 @@ export const Login = () => {
     };
   }, []);
 
-  // Defer 6MB background ambient video download until first user interaction (eliminates LCP & network payload bottleneck)
+  // Play background video immediately at normal 1x speed on mount
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (navigator.connection?.saveData) return;
-
-    const activateVideo = () => {
-      setVideoActive(true);
-      window.removeEventListener('pointerdown', activateVideo);
-      window.removeEventListener('keydown', activateVideo);
-      window.removeEventListener('mousemove', activateVideo);
-    };
-
-    window.addEventListener('pointerdown', activateVideo, { once: true, passive: true });
-    window.addEventListener('keydown', activateVideo, { once: true, passive: true });
-    window.addEventListener('mousemove', activateVideo, { once: true, passive: true });
-
-    return () => {
-      window.removeEventListener('pointerdown', activateVideo);
-      window.removeEventListener('keydown', activateVideo);
-      window.removeEventListener('mousemove', activateVideo);
-    };
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.playbackRate = 1;
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
   }, []);
 
   const handleVideoEnd = () => {
@@ -133,20 +118,22 @@ export const Login = () => {
 
   return (
     <main className="relative min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-[#072b27] to-slate-900 font-sans overflow-hidden">
-      {/* Deferred Ambient Background Video - Never blocks LCP or initial network payload */}
+      {/* Ambient Background Video - Loads and plays immediately at normal speed */}
       <video
         ref={videoRef}
-        src={videoActive ? loginVideo : undefined}
-        autoPlay={videoActive}
+        src={loginVideo}
+        autoPlay
         muted
         loop
         playsInline
-        preload="none"
+        preload="auto"
+        onLoadedData={() => {
+          if (videoRef.current) {
+            videoRef.current.playbackRate = 1;
+          }
+        }}
         onEnded={handleVideoEnd}
-        className={cn(
-          'absolute inset-0 w-full h-full object-cover pointer-events-none scale-105 origin-top-left transition-opacity duration-700',
-          videoActive ? 'opacity-100' : 'opacity-0'
-        )}
+        className="absolute inset-0 w-full h-full object-cover pointer-events-none scale-105 origin-top-left opacity-100"
       />
 
       {/* Ambient Overlay */}
