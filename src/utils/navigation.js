@@ -47,10 +47,15 @@ export const openOrFocusMessages = (navigate, convId) => {
   }
 
   // 2. Open or focus the named window 'mpx-messages'
+  // Use SPA root-query format (/?/messages) so any live static/CDN host serves index.html (200 OK)
+  // and index.html restores /messages before React mounts — preventing 404 in new tabs.
+  const spaPath = conversationId
+    ? `/?/messages&conversationId=${encodeURIComponent(conversationId)}`
+    : '/?/messages';
   const fullUrl =
     typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}${targetUrl}`
-      : targetUrl;
+      ? `${window.location.origin}${spaPath}`
+      : spaPath;
 
   let msgWin = null;
   let popupOpened = false;
@@ -69,7 +74,7 @@ export const openOrFocusMessages = (navigate, convId) => {
     if (navFn) {
       navFn(targetUrl);
     } else {
-      window.location.href = targetUrl;
+      window.location.href = fullUrl;
     }
   }
 };

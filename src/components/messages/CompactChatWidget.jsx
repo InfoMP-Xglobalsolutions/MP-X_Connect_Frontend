@@ -2304,14 +2304,14 @@ export const CompactChatWidget = ({
       ref={widgetRef}
       role="dialog"
       aria-label="Compact Chat Widget"
-      className="fixed top-0 right-0 h-screen h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-full z-50 bg-white dark:bg-slate-900 border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
+      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-full z-50 bg-white dark:bg-slate-900 border-0 sm:border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
       style={{ overscrollBehavior: 'contain' }}
     >
       {/* VIEW 1: CONVERSATION LIST VIEW */}
       {!selectedConversation ? (
         <div className="flex flex-col h-full min-h-0 flex-1 overflow-hidden overscroll-contain">
           {/* Header */}
-          <div className="h-16 px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
+          <div className="h-16 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#EEF4FF] dark:bg-[#1e2d5a]/60 text-[#3155D9] dark:text-blue-400 flex items-center justify-center shadow-2xs">
                 <MessageSquare className="w-5 h-5" />
@@ -2344,7 +2344,7 @@ export const CompactChatWidget = ({
           </div>
 
           {/* Quick Search */}
-          <div className="p-3 px-6 shrink-0 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900">
+          <div className="p-3 px-4 sm:px-6 shrink-0 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900">
             <div className="relative flex items-center w-full">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -2554,7 +2554,7 @@ export const CompactChatWidget = ({
         /* VIEW 2: ACTIVE CHAT VIEW */
         <div className="flex flex-col h-full min-h-0 flex-1 overflow-hidden overscroll-contain relative">
           {/* Header */}
-          <div className="h-16 px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0 z-10 shadow-2xs">
+          <div className="h-16 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0 z-10 shadow-2xs">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -2980,7 +2980,7 @@ export const CompactChatWidget = ({
           </div>
 
           {/* Message Composer Footer */}
-          <div className="relative p-2.5 px-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+          <div className="relative p-2.5 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
             {isGroupChat && (
               <MentionDropdown
                 isOpen={mentionState !== null}
@@ -3082,7 +3082,7 @@ export const CompactChatWidget = ({
                 }}
                 placeholder="Type a message..."
                 disabled={sendingMessage}
-                className="flex-1 py-1.5 px-3 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-transparent focus:border-primary-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
+                className="flex-1 min-w-0 py-2 sm:py-1.5 px-3 text-sm sm:text-xs rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-transparent focus:border-primary-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
               />
               <button
                 type="submit"

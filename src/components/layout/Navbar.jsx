@@ -761,13 +761,13 @@ export const Navbar = () => {
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* When sub-sidebar is NOT expanded, display MP-X | Connect with smooth slide and fade */}
+        {/* On mobile (< lg) always keep MP-X | Connect visible; on desktop hide when sub-sidebar is expanded */}
         <div
           className={cn(
             "flex items-center text-[16px] sm:text-[17.5px] tracking-tight text-white antialiased select-none transition-[opacity,max-width,transform] duration-300 ease-in-out overflow-hidden whitespace-nowrap",
             !hasSubmenu
               ? "opacity-100 max-w-[200px] translate-x-0"
-              : "opacity-0 max-w-0 -translate-x-3 pointer-events-none"
+              : "opacity-100 max-w-[200px] translate-x-0 lg:opacity-0 lg:max-w-0 lg:-translate-x-3 lg:pointer-events-none"
           )}
         >
           <span className="font-semibold text-white">MP-X</span>

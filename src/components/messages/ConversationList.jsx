@@ -1106,7 +1106,7 @@ export const ConversationList = ({
                 type="button"
                 onClick={handleGoToDashboard}
                 style={{ borderRadius: '100%' }}
-                className="w-8 h-8 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 group shrink-0"
+                className="hidden md:flex w-8 h-8 rounded-full border border-slate-200/90 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 items-center justify-center text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500/20 group shrink-0"
                 title="Go to Dashboard"
                 aria-label="Go to Dashboard"
               >
