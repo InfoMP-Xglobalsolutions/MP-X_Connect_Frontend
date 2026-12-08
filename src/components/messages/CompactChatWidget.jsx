@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   X,
@@ -2299,19 +2300,19 @@ export const CompactChatWidget = ({
 
   if (!isOpen) return null;
 
-  return (
+  const widgetContent = (
     <div
       ref={widgetRef}
       role="dialog"
       aria-label="Compact Chat Widget"
-      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-[100vw] z-[60] bg-white dark:bg-slate-900 border-0 sm:border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
+      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 h-full sm:h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-full z-[9999] bg-white dark:bg-slate-900 border-0 sm:border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
       style={{ overscrollBehavior: 'contain' }}
     >
       {/* VIEW 1: CONVERSATION LIST VIEW */}
       {!selectedConversation ? (
         <div className="flex flex-col h-full min-h-0 flex-1 overflow-hidden overscroll-contain">
           {/* Header */}
-          <div className="h-16 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
+          <div className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#EEF4FF] dark:bg-[#1e2d5a]/60 text-[#3155D9] dark:text-blue-400 flex items-center justify-center shadow-2xs">
                 <MessageSquare className="w-5 h-5" />
@@ -2344,7 +2345,7 @@ export const CompactChatWidget = ({
           </div>
 
           {/* Quick Search */}
-          <div className="p-3 px-4 sm:px-6 shrink-0 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900">
+          <div className="p-2.5 px-3.5 sm:p-3 sm:px-6 shrink-0 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-900">
             <div className="relative flex items-center w-full">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -2419,7 +2420,7 @@ export const CompactChatWidget = ({
                     <div
                       key={c.id}
                       onClick={() => setSelectedConversation(c)}
-                      className="px-4 sm:px-6 py-3.5 flex items-center gap-3 sm:gap-3.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group"
+                      className="px-3.5 sm:px-6 py-3 sm:py-3.5 flex items-center gap-2.5 sm:gap-3.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer transition-colors group"
                     >
                       <Avatar
                         src={convAvatarSrc}
@@ -2432,7 +2433,7 @@ export const CompactChatWidget = ({
                         <div className="flex items-center justify-between gap-2">
                           <h4
                             className={cn(
-                              'text-sm font-medium truncate group-hover:text-[#3155D9] dark:group-hover:text-blue-400 transition-colors',
+                              'text-[13px] sm:text-sm font-medium truncate group-hover:text-[#3155D9] dark:group-hover:text-blue-400 transition-colors',
                               isUnread
                                 ? 'text-slate-900 dark:text-slate-100 font-medium'
                                 : 'text-slate-800 dark:text-slate-200'
@@ -2442,7 +2443,7 @@ export const CompactChatWidget = ({
                           </h4>
                           <span
                             className={cn(
-                              'text-xs shrink-0 font-normal',
+                              'text-[11px] sm:text-xs shrink-0 font-normal',
                               isGroupOrCommunity && (isUnread || isUserMentioned)
                                 ? 'text-[#1daa61] font-medium'
                                 : 'text-slate-400 dark:text-slate-500'
@@ -2554,8 +2555,8 @@ export const CompactChatWidget = ({
         /* VIEW 2: ACTIVE CHAT VIEW */
         <div className="flex flex-col h-full min-h-0 flex-1 overflow-hidden overscroll-contain relative">
           {/* Header */}
-          <div className="h-16 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0 z-10 shadow-2xs">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-2 shrink-0 z-10 shadow-2xs">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setSelectedConversation(null)}
@@ -3425,6 +3426,8 @@ export const CompactChatWidget = ({
       />
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(widgetContent, document.body) : widgetContent;
 };
 
 export default CompactChatWidget;

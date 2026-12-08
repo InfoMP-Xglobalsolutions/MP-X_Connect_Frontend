@@ -68,9 +68,9 @@ table {
     font-size: 14px !important;
   }
 
-  /* Modals auto-contained on mobile */
+  /* Modals auto-contained on mobile (exclude full-screen Compact Chat Widget drawer) */
   .modal-dialog,
-  div[role="dialog"] > div {
+  div[role="dialog"]:not([aria-label="Compact Chat Widget"]) > div {
     max-width: calc(100vw - 1rem) !important;
     max-height: calc(100vh - 2rem) !important;
     margin: auto !important;
