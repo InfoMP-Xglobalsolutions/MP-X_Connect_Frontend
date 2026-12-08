@@ -47,11 +47,13 @@ export const openOrFocusMessages = (navigate, convId) => {
   }
 
   // 2. Open or focus the named window 'mpx-messages'
-  // Use SPA root-query format (/?/messages) so any live static/CDN host serves index.html (200 OK)
-  // and index.html restores /messages before React mounts — preventing 404 in new tabs.
+  // Preserve Vite BASE_URL (e.g. GitHub Pages repo subpath) + SPA root-query format (?/messages)
+  // so any static/CDN host serves index.html (200 OK) and restores /messages before React mounts.
+  const rawBase = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const spaPath = conversationId
-    ? `/?/messages&conversationId=${encodeURIComponent(conversationId)}`
-    : '/?/messages';
+    ? `${basePath}?/messages&conversationId=${encodeURIComponent(conversationId)}`
+    : `${basePath}?/messages`;
   const fullUrl =
     typeof window !== 'undefined' && window.location?.origin
       ? `${window.location.origin}${spaPath}`

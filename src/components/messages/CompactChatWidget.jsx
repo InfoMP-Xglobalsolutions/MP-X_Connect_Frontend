@@ -2304,7 +2304,7 @@ export const CompactChatWidget = ({
       ref={widgetRef}
       role="dialog"
       aria-label="Compact Chat Widget"
-      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-full z-50 bg-white dark:bg-slate-900 border-0 sm:border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
+      className="fixed inset-0 sm:inset-auto sm:top-0 sm:right-0 h-[100dvh] w-full sm:w-[440px] md:w-[460px] lg:w-[480px] max-w-[100vw] z-[60] bg-white dark:bg-slate-900 border-0 sm:border-l border-slate-200/90 dark:border-slate-800 shadow-2xl flex flex-col min-h-0 overflow-hidden overscroll-contain animate-fade-in select-none text-slate-800 dark:text-slate-100"
       style={{ overscrollBehavior: 'contain' }}
     >
       {/* VIEW 1: CONVERSATION LIST VIEW */}
