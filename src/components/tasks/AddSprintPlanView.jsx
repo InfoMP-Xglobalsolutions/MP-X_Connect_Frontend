@@ -21,14 +21,17 @@ import {
   Info,
   CheckCircle2,
   Search,
+  Building2,
+  ArrowLeft,
 } from 'lucide-react';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import Select from '../common/Select';
 import Modal from '../common/Modal';
+import ConfirmDialog from '../common/ConfirmDialog';
 import { setEmployees } from '../../store/slices/employeeSlice';
 import { addTask, updateTask, deleteTask, setTasks } from '../../store/slices/taskSlice';
-import { addSprintTask } from '../../store/slices/sprintSlice';
+import { addSprintTask, updateSprintTask } from '../../store/slices/sprintSlice';
 import { employeeService } from '../../services/employeeService';
 import { taskService } from '../../services/taskService';
 import {
@@ -109,13 +112,29 @@ const formatDateDMY = (dateStr) => {
   return clean;
 };
 
-export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => {
+export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [], initialDepartment = '' }) => {
   const dispatch = useDispatch();
   const reduxEmployees = useSelector((state) => state.employees?.employees || []);
   const reduxTasks = useSelector((state) => state.tasks?.tasks || []);
+  const reduxSprintTasks = useSelector((state) => state.tasks?.sprintTasks || []);
+  const [backendActiveEmpDepts, setBackendActiveEmpDepts] = useState({});
   const { user: authUser } = useAuth();
   const reduxUser = useSelector((state) => state.auth?.user);
   const user = authUser || reduxUser;
+
+  const [selectedDepartment, setSelectedDepartment] = useState(initialDepartment || '');
+  const [departmentSearch, setDepartmentSearch] = useState('');
+  const [manualDepartment, setManualDepartment] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    taskService.getSprintBoardSummary?.('active').then((summary) => {
+      if (active && summary?.active_employee_departments) {
+        setBackendActiveEmpDepts(summary.active_employee_departments);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedDepartment]);
 
   // 1. Shared Sprint Parameters
   const todayStr = useMemo(() => {
@@ -224,6 +243,22 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
   const [savedEmployees, setSavedEmployees] = useState([]);
   const [forwardedTasksTemplate, setForwardedTasksTemplate] = useState([]);
   const [isSavingPerson, setIsSavingPerson] = useState(false);
+  const [commonLeaveDates, setCommonLeaveDates] = useState([]);
+  const [isApplyingCommonLeave, setIsApplyingCommonLeave] = useState(false);
+  const [adjustedTaskHours, setAdjustedTaskHours] = useState({});
+  const [isSavingAdjustedHours, setIsSavingAdjustedHours] = useState(false);
+  const [dialogConfig, setDialogConfig] = useState(null);
+
+  const showNotice = (message, title = 'Notice', variant = 'warning') => {
+    setDialogConfig({
+      title,
+      message,
+      confirmText: 'OK',
+      showCancel: false,
+      variant,
+      onConfirm: () => setDialogConfig(null),
+    });
+  };
 
   // Active Employee being configured
   const [activeEmployeeData, setActiveEmployeeData] = useState({
@@ -277,16 +312,128 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     );
   }, [allTaskTypes, taskTypeSearch]);
 
-  // Available Employees for Current Active Employee (excluding already saved employees)
+  const departmentCardsList = useMemo(() => {
+    const baseDepts = ['Web Development', 'AI & ML', 'Electrical Sector', 'server & Devops'];
+    let savedCustom = [];
+    try {
+      const raw = localStorage.getItem('mpx_sprint_departments');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) savedCustom = parsed;
+      }
+    } catch {}
+
+    const taskDepts = ((existingTasks && existingTasks.length > 0 ? existingTasks : reduxTasks) || [])
+      .map((t) => String(t?.department || t?.sprint_department || '').trim())
+      .filter((d) => d && !['general', 'unassigned'].includes(d.toLowerCase()));
+
+    const seen = new Set();
+    const allDepts = [];
+    [...baseDepts, ...savedCustom, ...taskDepts].forEach((dept) => {
+      const clean = String(dept || '').trim();
+      const key = clean.toLowerCase();
+      if (!clean || ['general', 'unassigned'].includes(key) || seen.has(key)) return;
+      seen.add(key);
+      allDepts.push(clean);
+    });
+
+    return allDepts
+      .map((dept) => ({ name: dept }))
+      .filter((item) =>
+        !departmentSearch.trim() ||
+        item.name.toLowerCase().includes(departmentSearch.trim().toLowerCase())
+      );
+  }, [existingTasks, reduxTasks, departmentSearch]);
+
+  const handleSelectManualDepartment = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const trimmed = manualDepartment.trim();
+    if (!trimmed) return;
+    try {
+      const raw = localStorage.getItem('mpx_sprint_departments');
+      const existing = raw ? JSON.parse(raw) : [];
+      const next = Array.from(new Set([...(Array.isArray(existing) ? existing : []), trimmed]));
+      localStorage.setItem('mpx_sprint_departments', JSON.stringify(next));
+    } catch {}
+    setSelectedDepartment(trimmed);
+    setManualDepartment('');
+  };
+
+  // Available Employees for Current Active Employee (excluding already saved employees & employees active in other departments)
   const availableEmployeeOptions = useMemo(() => {
     const savedNames = new Set(
       savedEmployees.map((e) => String(e.employee || '').toLowerCase().trim()).filter(Boolean)
     );
 
+    const selectedDeptNorm = String(selectedDepartment || '').trim().toLowerCase();
+    let closedKeys = [];
+    try {
+      const raw = localStorage.getItem('mpx_closed_sprints');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) closedKeys = parsed;
+      }
+    } catch {}
+    const closedSet = new Set(closedKeys);
+    const assignedToOtherDept = new Set();
+
+    if (selectedDeptNorm) {
+      Object.entries(backendActiveEmpDepts || {}).forEach(([empName, deptName]) => {
+        const dNorm = String(deptName || '').trim().toLowerCase();
+        if (dNorm && dNorm !== 'general' && dNorm !== selectedDeptNorm) {
+          const cleanEmp = String(empName || '').trim();
+          if (cleanEmp) {
+            assignedToOtherDept.add(cleanEmp.toLowerCase());
+            const norm = normalizeToOfficialEmployee(cleanEmp).trim().toLowerCase();
+            if (norm) assignedToOtherDept.add(norm);
+          }
+        }
+      });
+
+      const taskSource = [...(existingTasks || []), ...(reduxTasks || []), ...(reduxSprintTasks || [])];
+      taskSource.forEach((t) => {
+        if (!t) return;
+        const dur = String(t.sprint || t.sprint_duration || '').trim();
+        const startDate = String(t.sprintStartDate || t.sprint_start_date || '').slice(0, 10);
+        if (!dur) return;
+        const sKey = `${dur}__${startDate}`;
+        const st = String(t.status || t.task_status || '').toLowerCase().trim();
+        const isClosedTask =
+          closedSet.has(sKey) ||
+          st === 'delivered' ||
+          st === 'completed' ||
+          st === 'needs improvement' ||
+          st === 'closed' ||
+          st === 'done';
+        if (isClosedTask) return;
+
+        let tDept = String(t.department || t.sprint_department || '').trim().toLowerCase();
+        if (!tDept) {
+          try {
+            const tid = String(t.rawId || t.id || t.task_id || '').trim();
+            const stripped = tid.replace(/^sprint-/i, '').trim();
+            const cached = localStorage.getItem(`mpx_task_dept_${tid}`) || (stripped ? localStorage.getItem(`mpx_task_dept_${stripped}`) : '');
+            if (cached) tDept = cached.trim().toLowerCase();
+          } catch {}
+        }
+        if (tDept && tDept !== 'general' && tDept !== selectedDeptNorm) {
+          const rawEmp = String(t.employee || t.assignee || t.assigned_employee || '').trim();
+          if (rawEmp) {
+            assignedToOtherDept.add(rawEmp.toLowerCase());
+            const norm = normalizeToOfficialEmployee(rawEmp).trim().toLowerCase();
+            if (norm) assignedToOtherDept.add(norm);
+          }
+        }
+      });
+    }
+
     return employeeNameList
-      .filter((name) => !savedNames.has(name.toLowerCase().trim()))
+      .filter((name) => {
+        const lower = name.toLowerCase().trim();
+        return !savedNames.has(lower) && !assignedToOtherDept.has(lower);
+      })
       .map((name) => ({ label: name, value: name }));
-  }, [employeeNameList, savedEmployees]);
+  }, [employeeNameList, savedEmployees, selectedDepartment, existingTasks, reduxTasks, reduxSprintTasks, backendActiveEmpDepts, normalizeToOfficialEmployee]);
 
   // Calculations for Active Employee
   const activeLeaveHours = (activeEmployeeData?.leaveDates?.length || 0) * 8;
@@ -551,7 +698,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
 
   const handleConfirmCarryForward = () => {
     if (selectedCarryForwardIds.length === 0) {
-      alert('Please select at least one task to carry forward.');
+      showNotice('Please select at least one task to carry forward.', 'Carry Forward');
       return;
     }
 
@@ -560,14 +707,15 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     );
 
     if (tasksToImport.length === 0) {
-      alert('All selected tasks are already added to the sprint.');
+      showNotice('All selected tasks are already added to the sprint.', 'Carry Forward');
       return;
     }
 
     const totalNewHours = tasksToImport.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
     if (totalNewHours > availablePlanningHoursForNew) {
-      alert(
-        `Cannot carry forward: Selected tasks require ${totalNewHours} hrs, but only ${availablePlanningHoursForNew} planning hours are available for ${activeEmployeeData.employee}.`
+      showNotice(
+        `Cannot carry forward: Selected tasks require ${totalNewHours} hrs, but only ${availablePlanningHoursForNew} planning hours are available for ${activeEmployeeData.employee}.`,
+        'Capacity Exceeded'
       );
       return;
     }
@@ -594,7 +742,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     });
 
     if (newStagedList.length === 0) {
-      alert('Selected tasks already exist in the staged task list.');
+      showNotice('Selected tasks already exist in the staged task list.', 'Carry Forward');
       return;
     }
 
@@ -604,6 +752,238 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     }));
 
     setSelectedCarryForwardIds([]);
+  };
+
+  // Toggle Common Leave Date for ALL Employees in this Sprint
+  const handleAutoAdjustSavedEmployee = (empEntry) => {
+    const tasks = empEntry.tasks || [];
+    if (tasks.length === 0) return;
+    const targetPlanHrs = Math.max(0, Number(empEntry.planningHours) || 0);
+    const currentTotal = tasks.reduce((sum, t) => {
+      const k = String(t.rawId || t.id);
+      return sum + (Number(adjustedTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours) || 0);
+    }, 0);
+
+    setAdjustedTaskHours((prev) => {
+      const next = { ...prev };
+      if (currentTotal <= 0) return next;
+      let remaining = targetPlanHrs;
+      tasks.forEach((t, idx) => {
+        const k = String(t.rawId || t.id);
+        const cur = Number(prev[k] ?? t.estimatedHours ?? t.estimated_hours) || 0;
+        if (idx === tasks.length - 1) {
+          next[k] = Math.max(0, Math.round(remaining * 10) / 10);
+        } else {
+          const scaled = Math.max(0, Math.round((cur / currentTotal) * targetPlanHrs));
+          next[k] = scaled;
+          remaining -= scaled;
+        }
+      });
+      return next;
+    });
+  };
+
+  const handleSaveAdjustedHoursForEmployee = async (empEntry) => {
+    if (!empEntry || isSavingAdjustedHours) return;
+    setIsSavingAdjustedHours(true);
+    try {
+      const taskUpdates = (empEntry.tasks || [])
+        .filter((t) => Boolean(t.rawId || t.id))
+        .map((t) => {
+          const targetId = t.rawId || t.id;
+          const k = String(targetId);
+          const nextEst =
+            adjustedTaskHours[k] !== undefined && adjustedTaskHours[k] !== '' && !isNaN(Number(adjustedTaskHours[k]))
+              ? Number(adjustedTaskHours[k])
+              : Number(t.estimatedHours ?? t.estimated_hours ?? 0);
+          return { taskId: targetId, estimatedHours: nextEst };
+        });
+
+      let bulkMap = {};
+      if (taskUpdates.length > 0) {
+        try {
+          const updatedList = await taskService.applyCommonLeaveBulk({ taskUpdates });
+          updatedList.forEach((u) => {
+            const k = String(u.rawId || u.id).replace(/^sprint-/i, '');
+            bulkMap[k] = u;
+          });
+        } catch {
+          // fallback below if bulk endpoint unavailable
+        }
+      }
+
+      const updatedTasks = await Promise.all(
+        (empEntry.tasks || []).map(async (t) => {
+          const targetId = t.rawId || t.id;
+          const k = String(targetId);
+          const nextEst =
+            adjustedTaskHours[k] !== undefined && adjustedTaskHours[k] !== '' && !isNaN(Number(adjustedTaskHours[k]))
+              ? Number(adjustedTaskHours[k])
+              : Number(t.estimatedHours ?? t.estimated_hours ?? 0);
+
+          if (!targetId) {
+            return { ...t, estimatedHours: nextEst, estimated_hours: nextEst };
+          }
+          const cleanKey = String(targetId).replace(/^sprint-/i, '');
+          let updated = bulkMap[cleanKey] || null;
+          if (!updated) {
+            const payload = {
+              ...t,
+              estimatedHours: nextEst,
+              estimated_hours: nextEst,
+            };
+            updated = taskService.updateSprintPlan && /^(sprint-)?\d+$/i.test(String(targetId || '').trim())
+              ? await taskService.updateSprintPlan(targetId, payload)
+              : await taskService.updateTask(targetId, payload);
+          }
+          const merged = {
+            ...t,
+            ...updated,
+            estimatedHours: nextEst,
+            estimated_hours: nextEst,
+          };
+          dispatch(updateSprintTask(merged));
+          dispatch(updateTask(merged));
+          return merged;
+        })
+      );
+
+      setSavedEmployees((prev) =>
+        prev.map((e) => (e.id === empEntry.id ? { ...e, tasks: updatedTasks } : e))
+      );
+
+      try {
+        window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
+        localStorage.setItem('mpx_tasks_last_updated', String(Date.now()));
+      } catch {}
+    } catch (error) {
+      console.error('Failed to save adjusted estimated hours:', error);
+      showNotice(error?.message || 'Failed to save adjusted hours.', 'Save Error', 'danger');
+    } finally {
+      setIsSavingAdjustedHours(false);
+    }
+  };
+
+  const handleToggleCommonLeaveDate = async (dateStr) => {
+    if (isApplyingCommonLeave) return;
+    const isRemoving = commonLeaveDates.includes(dateStr);
+    const nextCommon = isRemoving
+      ? commonLeaveDates.filter((d) => d !== dateStr)
+      : [...commonLeaveDates, dateStr];
+
+    setCommonLeaveDates(nextCommon);
+
+    setActiveEmployeeData((prev) => {
+      const currentDates = prev.leaveDates || [];
+      const nextDates = isRemoving
+        ? currentDates.filter((d) => d !== dateStr)
+        : currentDates.includes(dateStr)
+        ? currentDates
+        : [...currentDates, dateStr];
+      return { ...prev, leaveDates: nextDates };
+    });
+
+    if (savedEmployees.length === 0) return;
+
+    setIsApplyingCommonLeave(true);
+    try {
+      const bulkTaskUpdates = [];
+      savedEmployees.forEach((empEntry) => {
+        const prevDates = Array.isArray(empEntry.leaveDates) ? empEntry.leaveDates : [];
+        const nextDates = isRemoving
+          ? prevDates.filter((d) => d !== dateStr)
+          : prevDates.includes(dateStr)
+          ? prevDates
+          : [...prevDates, dateStr];
+        (empEntry.tasks || []).forEach((t) => {
+          const targetId = t.rawId || t.id;
+          if (targetId) {
+            bulkTaskUpdates.push({ taskId: targetId, leaveDates: nextDates });
+          }
+        });
+      });
+
+      let bulkMap = {};
+      if (bulkTaskUpdates.length > 0) {
+        try {
+          const updatedList = await taskService.applyCommonLeaveBulk({ taskUpdates: bulkTaskUpdates });
+          updatedList.forEach((u) => {
+            const k = String(u.rawId || u.id).replace(/^sprint-/i, '');
+            bulkMap[k] = u;
+          });
+        } catch {
+          // fallback below
+        }
+      }
+
+      const updatedSaved = await Promise.all(
+        savedEmployees.map(async (empEntry) => {
+          const prevDates = Array.isArray(empEntry.leaveDates) ? empEntry.leaveDates : [];
+          const nextDates = isRemoving
+            ? prevDates.filter((d) => d !== dateStr)
+            : prevDates.includes(dateStr)
+            ? prevDates
+            : [...prevDates, dateStr];
+          const nextLeaveHours = nextDates.length * 8;
+          const totalHrs = Number(empEntry.totalHours) || baseCapacityHours;
+          const nextPlanningHours = Math.max(0, totalHrs - nextLeaveHours);
+
+          const updatedTasks = await Promise.all(
+            (empEntry.tasks || []).map(async (t) => {
+              const targetId = t.rawId || t.id;
+              if (!targetId) {
+                return { ...t, leaveDates: nextDates, leaveHours: nextLeaveHours };
+              }
+              const cleanKey = String(targetId).replace(/^sprint-/i, '');
+              let updated = bulkMap[cleanKey] || null;
+              if (!updated) {
+                const payload = {
+                  ...t,
+                  leaveDates: nextDates,
+                  leave_dates: nextDates,
+                  leaveHours: nextLeaveHours,
+                  leave_hours: nextLeaveHours,
+                  totalHours: totalHrs,
+                  total_hours: totalHrs,
+                };
+                updated = taskService.updateSprintPlan && /^(sprint-)?\d+$/i.test(String(targetId || '').trim())
+                  ? await taskService.updateSprintPlan(targetId, payload)
+                  : await taskService.updateTask(targetId, payload);
+              }
+              const merged = {
+                ...t,
+                ...updated,
+                leaveDates: nextDates,
+                leaveHours: nextLeaveHours,
+                totalHours: totalHrs,
+              };
+              dispatch(updateSprintTask(merged));
+              dispatch(updateTask(merged));
+              return merged;
+            })
+          );
+
+          return {
+            ...empEntry,
+            leaveDates: nextDates,
+            leaveHours: nextLeaveHours,
+            planningHours: nextPlanningHours,
+            tasks: updatedTasks,
+          };
+        })
+      );
+
+      setSavedEmployees(updatedSaved);
+      try {
+        window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
+        localStorage.setItem('mpx_tasks_last_updated', String(Date.now()));
+      } catch {}
+    } catch (error) {
+      console.error('Failed to apply common leave to saved employees:', error);
+      showNotice(error?.message || 'Failed to update common leave for saved employees.', 'Common Leave Error', 'danger');
+    } finally {
+      setIsApplyingCommonLeave(false);
+    }
   };
 
   // Toggle Leave Date for Active Employee
@@ -618,7 +998,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       }
       // Cannot add holiday when planning hours reaches 0
       if (activePlanningHours <= 0) {
-        alert('Cannot add holiday / leave day: Planning hours has already reached 0.');
+        showNotice('Cannot add holiday / leave day: Planning hours has already reached 0.', 'Leave Limit');
         return prev;
       }
       // Only allow adding leave if planning hours can accommodate
@@ -626,7 +1006,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       const newPlanning = Math.max(0, baseCapacityHours - newLeaveHours);
       const curStaged = prev.tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
       if (newPlanning < curStaged) {
-        alert('Cannot add holiday / leave day: The total estimated hours of staged tasks exceeds the resulting planning hours.');
+        showNotice('Cannot add holiday / leave day: The total estimated hours of staged tasks exceeds the resulting planning hours.', 'Leave Limit');
         return prev;
       }
       return {
@@ -647,25 +1027,25 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
   // Add Task in Active Employee's list
   const handleAddOrUpdateTopic = () => {
     if (!activeEmployeeData?.employee) {
-      alert('Please select an assigned employee first.');
+      showNotice('Please select an assigned employee first.', 'Employee Required');
       return;
     }
     if (!currentTopic.description.trim()) {
-      alert('Please enter a description / specific topic.');
+      showNotice('Please enter a description / specific topic.', 'Description Required');
       return;
     }
     const est = Number(currentTopic.estimatedHours);
     if (!est || est <= 0) {
-      alert('Please enter valid estimated hours greater than 0.');
+      showNotice('Please enter valid estimated hours greater than 0.', 'Invalid Hours');
       return;
     }
 
     if (isPlanningHoursReached) {
-      alert('This employee has already reached their planning capacity hours.');
+      showNotice('This employee has already reached their planning capacity hours.', 'Capacity Reached');
       return;
     }
     if (est > availablePlanningHoursForNew) {
-      alert(`Estimated hours (${est} hrs) exceed remaining planning hours (${availablePlanningHoursForNew} hrs).`);
+      showNotice(`Estimated hours (${est} hrs) exceed remaining planning hours (${availablePlanningHoursForNew} hrs).`, 'Capacity Exceeded');
       return;
     }
 
@@ -725,11 +1105,11 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
   // Save Current Person's Tasks to Backend & Show Below on Same Page
   const handleSaveCurrentPerson = async () => {
     if (!activeEmployeeData?.employee) {
-      alert('Please select an assigned employee first.');
+      showNotice('Please select an assigned employee first.', 'Employee Required');
       return;
     }
     if (!activeEmployeeData?.tasks || activeEmployeeData.tasks.length === 0) {
-      alert(`Please add at least one task for ${activeEmployeeData.employee} before saving.`);
+      showNotice(`Please add at least one task for ${activeEmployeeData.employee} before saving.`, 'Tasks Required');
       return;
     }
 
@@ -743,68 +1123,68 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       const totalHours = baseCapacityHours;
       const planningHours = Math.max(0, totalHours - leaveHours);
 
-      const createdTasksList = [];
+      const payloads = activeEmployeeData.tasks.map((t, taskIdx) => ({
+        employee: assignedEmployee,
+        assignee: assignedEmployee,
+        assigned_employee: assignedEmployee,
+        assignedEmployee: assignedEmployee,
+        sprint: sprintDuration,
+        sprint_duration: sprintDuration,
+        sprintStartDate: sprintStartDate,
+        sprint_start_date: sprintStartDate,
+        sprintClosingDate: sprintClosingDate,
+        sprint_closing_date: sprintClosingDate,
+        due_date: sprintClosingDate,
+        dueDate: sprintClosingDate,
+        leaveDates: leaveDates,
+        leave_dates: leaveDates,
+        leaveHours: leaveHours,
+        leave_hours: leaveHours,
+        totalHours: totalHours,
+        total_hours: totalHours,
+        title: t.description.trim(),
+        task_title: t.description.trim(),
+        description: t.description.trim(),
+        task_description: t.description.trim(),
+        taskType: sanitizeTaskType(t.taskType, t.description),
+        task_type: sanitizeTaskType(t.taskType, t.description),
+        priority: t.priority || 'Medium',
+        estimatedHours: Number(t.estimatedHours) || 0,
+        estimated_hours: Number(t.estimatedHours) || 0,
+        taskOrder: taskIdx + 1,
+        topicIndex: taskIdx + 1,
+        is_sprint_task: true,
+        isSprintTask: true,
+        status: 'todo',
+        task_status: 'To Do / Backlog',
+        creator_role: creatorRole,
+        creator_name: creatorName,
+        department: selectedDepartment || null,
+        week: sprintWeek,
+        month: sprintMonth,
+      }));
 
-      for (let taskIdx = 0; taskIdx < activeEmployeeData.tasks.length; taskIdx++) {
-        const t = activeEmployeeData.tasks[taskIdx];
-        const payload = {
-          employee: assignedEmployee,
-          assignee: assignedEmployee,
-          assigned_employee: assignedEmployee,
-          assignedEmployee: assignedEmployee,
-          sprint: sprintDuration,
-          sprint_duration: sprintDuration,
-          sprintStartDate: sprintStartDate,
-          sprint_start_date: sprintStartDate,
-          sprintClosingDate: sprintClosingDate,
-          sprint_closing_date: sprintClosingDate,
-          due_date: sprintClosingDate,
-          dueDate: sprintClosingDate,
-          leaveDates: leaveDates,
-          leave_dates: leaveDates,
-          leaveHours: leaveHours,
-          leave_hours: leaveHours,
-          totalHours: totalHours,
-          total_hours: totalHours,
-          title: t.description.trim(),
-          task_title: t.description.trim(),
-          description: t.description.trim(),
-          task_description: t.description.trim(),
-          taskType: sanitizeTaskType(t.taskType, t.description),
-          task_type: sanitizeTaskType(t.taskType, t.description),
-          priority: t.priority || 'Medium',
-          estimatedHours: Number(t.estimatedHours) || 0,
-          estimated_hours: Number(t.estimatedHours) || 0,
-          taskOrder: taskIdx + 1,
-          topicIndex: taskIdx + 1,
-          is_sprint_task: true,
-          isSprintTask: true,
-          status: 'todo',
-          task_status: 'To Do / Backlog',
-          creator_role: creatorRole,
-          creator_name: creatorName,
-          week: sprintWeek,
-          month: sprintMonth,
-        };
-
-        const created = await taskService.createTask(payload);
+      const createdResults = await taskService.bulkCreateSprintPlans(payloads);
+      const createdTasksList = createdResults.map((created, taskIdx) => {
+        const t = activeEmployeeData.tasks[taskIdx] || {};
         const finalCreated = {
           ...created,
           taskOrder: taskIdx + 1,
           topicIndex: taskIdx + 1,
-          description: t.description.trim(),
-          taskType: sanitizeTaskType(t.taskType, t.description),
-          priority: t.priority || 'Medium',
-          estimatedHours: Number(t.estimatedHours) || 0,
+          description: (t.description || created?.description || '').trim(),
+          taskType: sanitizeTaskType(t.taskType || created?.taskType, t.description || created?.description),
+          priority: t.priority || created?.priority || 'Medium',
+          estimatedHours: Number(t.estimatedHours ?? created?.estimatedHours) || 0,
           leaveDates,
           leaveHours,
           totalHours,
+          department: selectedDepartment || created?.department || '',
           employee: assignedEmployee,
         };
-        createdTasksList.push(finalCreated);
         dispatch(addTask(finalCreated));
         dispatch(addSprintTask(finalCreated));
-      }
+        return finalCreated;
+      });
 
       // Capture forwarded tasks template if this is the first saved employee
       let nextForwardedTemplate = forwardedTasksTemplate;
@@ -834,6 +1214,21 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
         },
       ]);
 
+      // Ensure this sprint key is not marked closed in localStorage from a previous run
+      try {
+        const currentKey = `${sprintDuration}__${String(sprintStartDate || '').slice(0, 10)}`;
+        const rawClosed = localStorage.getItem('mpx_closed_sprints');
+        if (rawClosed) {
+          const parsedClosed = JSON.parse(rawClosed);
+          if (Array.isArray(parsedClosed)) {
+            const filteredClosed = parsedClosed.filter(
+              (k) => k !== currentKey && k !== sprintDuration
+            );
+            localStorage.setItem('mpx_closed_sprints', JSON.stringify(filteredClosed));
+          }
+        }
+      } catch {}
+
       // Notify other views
       try {
         window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
@@ -854,7 +1249,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       setActiveEmployeeData({
         id: `emp-${Date.now()}`,
         employee: '',
-        leaveDates: [],
+        leaveDates: [...commonLeaveDates],
         tasks: prefilledForwarded,
       });
       setCurrentTopic({
@@ -867,7 +1262,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       });
     } catch (error) {
       console.error('Failed to save sprint tasks for employee:', error);
-      alert(error.message || 'Failed to save sprint tasks. Please try again.');
+      showNotice(error.message || 'Failed to save sprint tasks. Please try again.', 'Save Error', 'danger');
     } finally {
       setIsSavingPerson(false);
     }
@@ -905,18 +1300,18 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
 
     const desc = String(editingModalTask.description || '').trim();
     if (!desc) {
-      alert('Please enter a description / specific topic.');
+      showNotice('Please enter a description / specific topic.', 'Description Required');
       return;
     }
     const est = Number(editingModalTask.estimatedHours);
     if (!est || est <= 0) {
-      alert('Please enter valid estimated hours greater than 0.');
+      showNotice('Please enter valid estimated hours greater than 0.', 'Invalid Hours');
       return;
     }
 
     const maxAllowed = Math.max(0, editingModalTask.planningHours - editingModalTask.otherTasksHours);
     if (est > maxAllowed) {
-      alert(`Estimated hours (${est} hrs) exceed available planning hours (${maxAllowed} hrs).`);
+      showNotice(`Estimated hours (${est} hrs) exceed available planning hours (${maxAllowed} hrs).`, 'Capacity Exceeded');
       return;
     }
 
@@ -995,53 +1390,54 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       setEditingModalTask(null);
     } catch (error) {
       console.error('Failed to update sprint task:', error);
-      alert(error.message || 'Failed to update task. Please try again.');
+      showNotice(error.message || 'Failed to update task. Please try again.', 'Update Error', 'danger');
     } finally {
       setIsUpdatingModalTask(false);
     }
   };
 
   // Delete a saved task from the bottom table
-  const handleDeleteSavedTask = async (empEntryId, task) => {
+  const handleDeleteSavedTask = (empEntryId, task) => {
     const targetId = task.rawId || task.id;
-    const confirmed = window.confirm(`Delete task "${task.description || task.title}"?`);
-    if (!confirmed) return;
+    setDialogConfig({
+      title: 'Delete Task',
+      message: `Are you sure you want to delete task "${task.description || task.title}"?`,
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      showCancel: true,
+      variant: 'danger',
+      onConfirm: async () => {
+        setDialogConfig(null);
+        try {
+          await taskService.deleteTask(targetId, task);
+          dispatch(deleteTask(targetId));
 
-    try {
-      await taskService.deleteTask(targetId, task);
-      dispatch(deleteTask(targetId));
+          setSavedEmployees((prev) =>
+            prev
+              .map((emp) => {
+                if (emp.id !== empEntryId) return emp;
+                return {
+                  ...emp,
+                  tasks: emp.tasks.filter((t) => (t.rawId || t.id) !== targetId),
+                };
+              })
+              .filter((emp) => emp.tasks.length > 0)
+          );
 
-      setSavedEmployees((prev) =>
-        prev
-          .map((emp) => {
-            if (emp.id !== empEntryId) return emp;
-            return {
-              ...emp,
-              tasks: emp.tasks.filter((t) => (t.rawId || t.id) !== targetId),
-            };
-          })
-          .filter((emp) => emp.tasks.length > 0)
-      );
-
-      try {
-        window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
-        localStorage.setItem('mpx_tasks_last_updated', String(Date.now()));
-      } catch {}
-    } catch (error) {
-      console.error('Failed to delete saved sprint task:', error);
-      alert(error.message || 'Failed to delete task. Please try again.');
-    }
+          try {
+            window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
+            localStorage.setItem('mpx_tasks_last_updated', String(Date.now()));
+          } catch {}
+        } catch (error) {
+          console.error('Failed to delete saved sprint task:', error);
+          showNotice(error.message || 'Failed to delete task. Please try again.', 'Delete Error', 'danger');
+        }
+      },
+    });
   };
 
   // Finish and return to Sprint Matrix
-  const handleFinishAndBack = async () => {
-    if (activeEmployeeData?.employee && activeEmployeeData?.tasks?.length > 0) {
-      const proceed = window.confirm(
-        `${activeEmployeeData.employee} has ${activeEmployeeData.tasks.length} unsaved task(s). Leave without saving them?`
-      );
-      if (!proceed) return;
-    }
-
+  const proceedFinishAndBack = async () => {
     try {
       const freshTasks = await taskService.getTasks({}, { forceRefresh: true });
       if (Array.isArray(freshTasks) && freshTasks.length > 0) {
@@ -1056,6 +1452,26 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     }
   };
 
+  const handleFinishAndBack = async () => {
+    if (activeEmployeeData?.employee && activeEmployeeData?.tasks?.length > 0) {
+      setDialogConfig({
+        title: 'Unsaved Tasks',
+        message: `${activeEmployeeData.employee} has ${activeEmployeeData.tasks.length} unsaved task(s). Leave without saving them?`,
+        confirmText: 'Leave Without Saving',
+        cancelText: 'Stay',
+        showCancel: true,
+        variant: 'warning',
+        onConfirm: async () => {
+          setDialogConfig(null);
+          await proceedFinishAndBack();
+        },
+      });
+      return;
+    }
+
+    await proceedFinishAndBack();
+  };
+
   // Grand totals across all saved employees
   const grandTotalEmployees = savedEmployees.length;
   const grandTotalTasks = savedEmployees.reduce((sum, e) => sum + e.tasks.length, 0);
@@ -1064,18 +1480,118 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
     0
   );
 
+  // Step 1: Select Department / Role Gate before opening Add Sprint Plan
+  if (!selectedDepartment) {
+    return (
+      <div className="w-full space-y-5 pb-10 animate-fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                title="Back"
+                className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+            <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+              Select Department for Sprint Plan
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={departmentSearch}
+                onChange={(e) => setDepartmentSearch(e.target.value)}
+                placeholder="Search department..."
+                className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-primary-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {departmentCardsList.map((dept) => (
+            <button
+              key={dept.name}
+              type="button"
+              onClick={() => setSelectedDepartment(dept.name)}
+              className="group text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                    {dept.name}
+                  </div>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+            </button>
+          ))}
+        </div>
+
+        <form
+          onSubmit={handleSelectManualDepartment}
+          className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-end gap-3"
+        >
+          <div className="flex-1">
+            <Input
+              label="Or Enter Manual Department"
+              value={manualDepartment}
+              onChange={(e) => setManualDepartment(e.target.value)}
+              placeholder="e.g. Mobile App Development, DevOps, Testing"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={!manualDepartment.trim()}
+            icon={ArrowRight}
+          >
+            Continue
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full space-y-6 pb-10 animate-fade-in">
-      {/* 1. Page Title */}
-      <div>
-        <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-          Add Sprint Plan
-        </h1>
+      {/* 1. Page Title + Selected Department */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+            Add Sprint Plan
+          </h1>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-cyan-300 border border-primary-200 dark:border-primary-800 text-xs font-bold">
+            <Building2 className="w-3.5 h-3.5" />
+            {selectedDepartment}
+          </span>
+        </div>
+        {savedEmployees.length === 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={ArrowLeft}
+            onClick={() => setSelectedDepartment('')}
+          >
+            Change Department
+          </Button>
+        )}
       </div>
 
       {/* 2. Global Sprint Parameters Card */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 space-y-4">
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="pb-1">
           <h2 className="text-sm font-medium uppercase tracking-wider text-slate-900 dark:text-slate-100">
             1. Sprint Duration & Start Date
           </h2>
@@ -1132,7 +1648,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       {/* 4. Active Employee Configuration Box */}
       <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 space-y-6">
         {/* Header of Active Employee */}
-        <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="pb-2 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="w-full sm:max-w-xs">
             <Select
               label="Assigned Employee"
@@ -1145,7 +1661,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
           </div>
 
           <div className="self-start sm:self-end flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
               <Users className="w-3.5 h-3.5" />
               Person #{savedEmployees.length + 1}
             </span>
@@ -1155,7 +1671,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
         {/* CARRY FORWARD TASKS FROM LATEST CLOSED SPRINT */}
         {activeEmployeeData.employee && availableCarryForwardTasks.length > 0 && (
           <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-indigo-950/20 shadow-2xs space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-indigo-100 dark:border-indigo-900/40">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 text-indigo-950 dark:text-indigo-200 font-extrabold text-xs uppercase tracking-wider">
                   <RotateCcw className="w-4 h-4 text-indigo-600 dark:text-indigo-400 stroke-[2.5]" />
@@ -1296,8 +1812,78 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
           </div>
         )}
 
+        {/* Common Leave (Applies to All Employees in Sprint) */}
+        <div className="py-2 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                Common Leave / Holiday (Applies to All Employees)
+              </label>
+            </div>
+            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-800 shrink-0 self-start sm:self-auto">
+              {isApplyingCommonLeave
+                ? 'Applying...'
+                : `Common Leave: ${commonLeaveDates.length} day(s) (${commonLeaveDates.length * 8} hrs)`}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {workdaysByWeek.map((weekDays, weekIdx) => (
+              <div key={`common-week-${weekIdx}`} className="space-y-1">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                  Week {weekIdx + 1} (Monday - Friday)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  {weekDays.map((dateStr) => {
+                    const isCommonSelected = commonLeaveDates.includes(dateStr);
+                    const holidayInfo = holidaysInSprint.find((h) => h.date === dateStr);
+                    const dObj = new Date(`${dateStr.slice(0, 10)}T00:00:00`);
+                    const dayName = !isNaN(dObj.getTime())
+                      ? dObj.toLocaleDateString('en-US', { weekday: 'short' })
+                      : 'DAY';
+                    const monthDay = !isNaN(dObj.getTime())
+                      ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', { month: 'short' })}`
+                      : dateStr;
+
+                    return (
+                      <button
+                        key={`common-${dateStr}`}
+                        type="button"
+                        disabled={isApplyingCommonLeave}
+                        onClick={() => handleToggleCommonLeaveDate(dateStr)}
+                        className={`px-2 py-2 rounded-lg border text-center transition-all relative cursor-pointer ${
+                          isCommonSelected
+                            ? 'bg-amber-600 text-white border-amber-600 shadow-sm font-bold'
+                            : holidayInfo
+                            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:border-amber-500'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                        }`}
+                      >
+                        <span className="text-[10px] uppercase tracking-wider block opacity-80 font-bold">
+                          {dayName}
+                        </span>
+                        <span className="text-xs font-extrabold block mt-0.5">{monthDay}</span>
+                        {holidayInfo && (
+                          <span
+                            className={`text-[9px] font-black truncate block mt-0.5 max-w-[80px] mx-auto ${
+                              isCommonSelected ? 'text-amber-100' : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                            title={holidayInfo.name}
+                          >
+                            {holidayInfo.name}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Leave Days & Holidays Picker */}
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-3">
+        <div className="py-2 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -1421,7 +2007,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
         )}
 
         {/* TASK / TOPIC ENTRY FORM */}
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 space-y-3">
+        <div className="py-2 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
               Task / Topic Entry
@@ -1599,12 +2185,12 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
                       </td>
                       <td className="py-2 px-3">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                          className={`text-[10px] font-extrabold ${
                             task.priority === 'High'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                              ? 'text-rose-700 dark:text-rose-300'
                               : task.priority === 'Low'
-                              ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                              ? 'text-slate-600 dark:text-slate-400'
+                              : 'text-amber-700 dark:text-amber-300'
                           }`}
                         >
                           {task.priority || 'Medium'}
@@ -1663,7 +2249,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
       {/* 5. ALL SAVED EMPLOYEES & TASKS TABLE ON THE SAME PAGE */}
       {savedEmployees.length > 0 && (
         <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
             <div>
               <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-100">
                 Saved Sprint Plan Tasks ({grandTotalEmployees} {grandTotalEmployees === 1 ? 'Person' : 'People'})
@@ -1673,14 +2259,145 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs">
-              <span className="font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-800">
+              <span className="font-bold text-indigo-600 dark:text-indigo-400">
                 {grandTotalTasks} Tasks
               </span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">
                 {grandTotalHours} Planned Hrs
               </span>
             </div>
           </div>
+
+          {(() => {
+            const overAllocatedSaved = savedEmployees
+              .map((empEntry) => {
+                const estTotal = (empEntry.tasks || []).reduce((s, t) => {
+                  const k = String(t.rawId || t.id);
+                  return s + (Number(adjustedTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours) || 0);
+                }, 0);
+                return { empEntry, estTotal };
+              })
+              .filter(({ empEntry, estTotal }) => estTotal > empEntry.planningHours);
+
+            const hasPendingEdits = savedEmployees.some((empEntry) =>
+              (empEntry.tasks || []).some((t) => {
+                const k = String(t.rawId || t.id);
+                return (
+                  adjustedTaskHours[k] !== undefined &&
+                  Number(adjustedTaskHours[k]) !== Number(t.estimatedHours ?? t.estimated_hours ?? 0)
+                );
+              })
+            );
+
+            if (overAllocatedSaved.length === 0 && !hasPendingEdits) return null;
+
+            const listToShow = overAllocatedSaved.length > 0
+              ? overAllocatedSaved
+              : savedEmployees
+                  .map((empEntry) => ({
+                    empEntry,
+                    estTotal: (empEntry.tasks || []).reduce((s, t) => {
+                      const k = String(t.rawId || t.id);
+                      return s + (Number(adjustedTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours) || 0);
+                    }, 0),
+                  }))
+                  .filter(({ empEntry }) =>
+                    (empEntry.tasks || []).some((t) => {
+                      const k = String(t.rawId || t.id);
+                      return (
+                        adjustedTaskHours[k] !== undefined &&
+                        Number(adjustedTaskHours[k]) !== Number(t.estimatedHours ?? t.estimated_hours ?? 0)
+                      );
+                    })
+                  );
+
+            return (
+              <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 space-y-3">
+                <div>
+                  <h4 className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                    Adjust Estimated Hours (Exceeds Plan Hours After Common Leave)
+                  </h4>
+                  <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80">
+                    Update task hours below or click Auto-Adjust, then click Save Hours.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {listToShow.map(({ empEntry, estTotal }) => (
+                    <div
+                      key={`saved-adjust-${empEntry.id}`}
+                      className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            {empEntry.employee}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              estTotal > empEntry.planningHours
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            }`}
+                          >
+                            Est: {estTotal}h / Plan: {empEntry.planningHours}h
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {estTotal > empEntry.planningHours && (
+                            <button
+                              type="button"
+                              onClick={() => handleAutoAdjustSavedEmployee(empEntry)}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary-600 hover:bg-primary-700 text-white transition-colors cursor-pointer"
+                            >
+                              Auto-Adjust to {empEntry.planningHours}h
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isSavingAdjustedHours}
+                            onClick={() => handleSaveAdjustedHoursForEmployee(empEntry)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isSavingAdjustedHours ? 'Saving...' : 'Save Hours'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {(empEntry.tasks || []).map((t) => {
+                          const k = String(t.rawId || t.id);
+                          const val = adjustedTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours ?? 0;
+                          return (
+                            <div key={`saved-adjust-task-${k}`} className="flex items-center justify-between gap-3 text-xs">
+                              <span className="truncate text-slate-700 dark:text-slate-300 font-medium flex-1">
+                                {t.description || t.title || t.task_description || 'Task'}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={val}
+                                  onWheel={(e) => e.currentTarget.blur()}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    setAdjustedTaskHours((prev) => ({ ...prev, [k]: v }));
+                                  }}
+                                  className="w-16 px-2 py-1 text-right font-mono text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-primary-500"
+                                />
+                                <span className="text-[11px] text-slate-400">hrs</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
             <table className="w-full border-collapse text-left text-xs min-w-[700px]">
@@ -1724,12 +2441,12 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
                           </td>
                           <td className="border border-slate-200 dark:border-slate-700 py-2 px-2.5 text-center">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                              className={`text-[10px] font-extrabold ${
                                 task.priority === 'High'
-                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                  ? 'text-rose-700 dark:text-rose-300'
                                   : task.priority === 'Low'
-                                  ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                                  ? 'text-slate-600 dark:text-slate-400'
+                                  : 'text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               {task.priority || 'Medium'}
@@ -1743,7 +2460,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
                               <div className="font-bold text-primary-600 dark:text-cyan-400">
                                 {empEntry.planningHours} hrs
                               </div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">
+                              <div className={`text-[10px] mt-0.5 ${empEstTotal > empEntry.planningHours ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500'}`}>
                                 Est: {empEstTotal}h &bull; Leave: {empEntry.leaveHours}h
                               </div>
                             </td>
@@ -1925,6 +2642,19 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [] }) => 
           </form>
         )}
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(dialogConfig)}
+        onClose={() => setDialogConfig(null)}
+        onConfirm={dialogConfig?.onConfirm || (() => setDialogConfig(null))}
+        title={dialogConfig?.title || 'Notice'}
+        message={dialogConfig?.message || ''}
+        confirmText={dialogConfig?.confirmText || 'OK'}
+        cancelText={dialogConfig?.cancelText || 'Cancel'}
+        showCancel={dialogConfig?.showCancel ?? false}
+        variant={dialogConfig?.variant || 'warning'}
+        isLoading={dialogConfig?.isLoading || false}
+      />
     </div>
   );
 };

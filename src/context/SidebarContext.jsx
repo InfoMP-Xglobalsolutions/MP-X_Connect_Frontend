@@ -8,6 +8,8 @@ export const SidebarProvider = ({ children }) => {
   });
   const [activeSubmenu, setActiveSubmenu] = useState(null);
   const [hasSubmenu, setHasSubmenu] = useState(false);
+  const [canShowSubmenu, setCanShowSubmenu] = useState(false);
+  const [isSubmenuClosed, setIsSubmenuClosed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
 
@@ -24,7 +26,11 @@ export const SidebarProvider = ({ children }) => {
   }, []);
 
   const closeSubmenuPanel = React.useCallback(() => {
-    setActiveSubmenu(null);
+    setIsSubmenuClosed(true);
+  }, []);
+
+  const openSubmenuPanel = React.useCallback(() => {
+    setIsSubmenuClosed(false);
   }, []);
 
   const openAddEmployeeModal = React.useCallback(() => setIsAddEmployeeModalOpen(true), []);
@@ -38,8 +44,13 @@ export const SidebarProvider = ({ children }) => {
     setActiveSubmenu,
     hasSubmenu,
     setHasSubmenu,
+    canShowSubmenu,
+    setCanShowSubmenu,
+    isSubmenuClosed,
+    setIsSubmenuClosed,
     toggleSubmenuPanel,
     closeSubmenuPanel,
+    openSubmenuPanel,
     mobileOpen,
     setMobileOpen,
     toggleMobileMenu,
@@ -52,11 +63,14 @@ export const SidebarProvider = ({ children }) => {
     collapsed,
     activeSubmenu,
     hasSubmenu,
+    canShowSubmenu,
+    isSubmenuClosed,
     mobileOpen,
     isAddEmployeeModalOpen,
     toggleSidebar,
     toggleSubmenuPanel,
     closeSubmenuPanel,
+    openSubmenuPanel,
     toggleMobileMenu,
     closeMobileMenu,
     openAddEmployeeModal,

@@ -758,7 +758,46 @@ export const SprintTaskModal = ({
 
   // Dropdown options ONLY display official registered employees from All Employees page
   const employeeOptions = useMemo(() => {
-    const baseList = [...officialEmployees];
+    const presetDeptNorm = String(presetSprintInfo?.department || '').trim().toLowerCase();
+    const assignedToOtherDept = new Set();
+
+    if (presetDeptNorm && !initialData) {
+      const taskSource = [...(propTasks || []), ...(reduxTasks || [])];
+      taskSource.forEach((t) => {
+        if (!t) return;
+        const st = String(t.status || t.task_status || '').toLowerCase().trim();
+        const isClosedTask =
+          st === 'delivered' ||
+          st === 'completed' ||
+          st === 'needs improvement' ||
+          st === 'closed' ||
+          st === 'done';
+        if (isClosedTask) return;
+
+        let tDept = String(t.department || t.sprint_department || '').trim().toLowerCase();
+        if (!tDept) {
+          try {
+            const tid = String(t.rawId || t.id || t.task_id || '').trim();
+            const stripped = tid.replace(/^sprint-/i, '').trim();
+            const cached = localStorage.getItem(`mpx_task_dept_${tid}`) || (stripped ? localStorage.getItem(`mpx_task_dept_${stripped}`) : '');
+            if (cached) tDept = cached.trim().toLowerCase();
+          } catch {}
+        }
+        if (tDept && tDept !== 'general' && tDept !== presetDeptNorm) {
+          const rawEmp = String(t.employee || t.assignee || t.assigned_employee || '').trim();
+          if (rawEmp) {
+            assignedToOtherDept.add(rawEmp.toLowerCase());
+            const norm = normalizeToOfficialEmployee(rawEmp).trim().toLowerCase();
+            if (norm) assignedToOtherDept.add(norm);
+          }
+        }
+      });
+    }
+
+    const baseList = officialEmployees.filter((emp) => {
+      const lower = String(emp || '').trim().toLowerCase();
+      return !assignedToOtherDept.has(lower);
+    });
     // If formData has an employee not yet in list (e.g. before initial fetch completes), include it gracefully
     if (formData.employee && !baseList.includes(formData.employee)) {
       baseList.push(formData.employee);
@@ -767,7 +806,7 @@ export const SprintTaskModal = ({
       label: emp,
       value: emp,
     }));
-  }, [officialEmployees, formData.employee]);
+  }, [officialEmployees, formData.employee, presetSprintInfo, initialData, propTasks, reduxTasks, normalizeToOfficialEmployee]);
 
   const [isTaskTypeDropdownOpen, setIsTaskTypeDropdownOpen] = useState(false);
   const [taskTypeHighlightedIndex, setTaskTypeHighlightedIndex] = useState(-1);
@@ -1028,6 +1067,7 @@ export const SprintTaskModal = ({
       const defaultClosing = presetSprintInfo?.closingDate || calculateClosingFriday(startVal, chosenSprint);
       const defaultCap = String(getSprintCapacityHours(chosenSprint, startVal, defaultClosing));
       const defaultDerived = deriveWeekAndMonth(startVal, defaultClosing, chosenSprint);
+      const presetLeaves = Array.isArray(presetSprintInfo?.leaveDates) ? presetSprintInfo.leaveDates : [];
       setFormData({
         ...EMPTY_FORM,
         sprint: chosenSprint,
@@ -1038,6 +1078,8 @@ export const SprintTaskModal = ({
         week: presetSprintInfo?.week || defaultDerived.week || '',
         month: presetSprintInfo?.month || defaultDerived.month || '',
         totalHours: defaultCap,
+        leaveDates: presetLeaves,
+        leaveHours: String(presetLeaves.length * 8),
       });
 
       setCurrentTopic(DEFAULT_CURRENT_TOPIC);
@@ -1429,6 +1471,7 @@ export const SprintTaskModal = ({
             sprint_closing_date: formData.sprintClosingDate,
             due_date: formData.sprintClosingDate,
             leaveDates: formData.leaveDates,
+            department: presetSprintInfo?.department || initialData?.department || '',
           });
           onClose();
         },
@@ -1529,6 +1572,7 @@ export const SprintTaskModal = ({
         sprint_closing_date: formData.sprintClosingDate,
         due_date: formData.sprintClosingDate,
         leaveDates: formData.leaveDates,
+        department: presetSprintInfo?.department || initialData?.department || '',
       });
       onClose();
     };
@@ -1560,14 +1604,14 @@ export const SprintTaskModal = ({
       onClose={onClose}
       title={
         isClosing
-          ? `Sprint Close Details (${formData.employee || 'Person'})`
+          ? `Sprint Close Details - ${formData.employee || 'Person'}`
           : initialData
-          ? `Edit Sprint Tasks (${formData.employee || 'Person'})`
+          ? `Edit Sprint Tasks - ${formData.employee || 'Person'}`
           : presetSprintInfo
           ? `Add Tasks for Member (${presetSprintInfo.sprint || 'Sprint'})`
           : 'Add Sprint Plan'
       }
-      subtitle={isClosing ? 'Complete sprint tasks by entering actual hours, leaves, bugs and remarks.' : 'All sprints calculate Monday to Friday working hours (8 hrs/day). Edit and manage tasks for this sprint plan.'}
+      subtitle={isClosing ? 'Complete sprint tasks by entering actual hours, leaves, bugs and remarks.' : undefined}
       maxWidth={isClosing ? 'max-w-5xl' : 'max-w-3xl'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -1608,9 +1652,13 @@ export const SprintTaskModal = ({
             value={formData.employee}
             onChange={handleChange}
             placeholder={initialData ? undefined : "Select an employee"}
-            options={employeeOptions}
+            options={
+              initialData?.isSingleEmployeeEdit && formData.employee
+                ? [{ label: formData.employee, value: formData.employee }]
+                : employeeOptions
+            }
             required
-            disabled={isClosing}
+            disabled={isClosing || Boolean(initialData?.isSingleEmployeeEdit)}
           />
         </div>
 

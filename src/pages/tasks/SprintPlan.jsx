@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Building2 } from 'lucide-react';
 import SprintMatrix from '../../components/tasks/SprintMatrix';
 import SprintClosingReview from '../../components/tasks/SprintClosingReview';
 import AddSprintPlanView from '../../components/tasks/AddSprintPlanView';
@@ -29,6 +30,7 @@ export const SprintPlan = () => {
     () => location.state?.sprintGroup || null
   );
   const [isAddingSprint, setIsAddingSprint] = useState(false);
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [showSprintCharts, setShowSprintCharts] = useState(false);
   const [projectsList, setProjectsList] = useState([]);
   const [employeesList, setEmployeesList] = useState([]);
@@ -193,10 +195,16 @@ export const SprintPlan = () => {
       {/* Top Header - Hidden when viewing sprint closing review or adding sprint */}
       {!closingSprintGroup && !isAddingSprint && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
               Sprint Planning
             </h1>
+            {selectedDepartment && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-cyan-300 border border-primary-200 dark:border-primary-800 text-xs font-bold">
+                <Building2 className="w-3.5 h-3.5" />
+                {selectedDepartment}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -226,6 +234,8 @@ export const SprintPlan = () => {
           onToggleCharts={() => setShowSprintCharts((prev) => !prev)}
           onOpenSprintClosing={(sprintGroup) => setClosingSprintGroup(sprintGroup)}
           onOpenAddSprint={() => setIsAddingSprint(true)}
+          selectedDepartment={selectedDepartment}
+          onSelectDepartment={setSelectedDepartment}
         />
       )}
     </div>

@@ -165,6 +165,35 @@ const deriveSprintMetadata = (sprintDuration, startDateStr = '', closingDateStr 
   return { month: '', week: '' };
 };
 
+const cacheTaskDepartment = (keys, dept) => {
+  const cleanDept = String(dept || '').trim();
+  if (!cleanDept) return;
+  try {
+    keys.filter(Boolean).forEach((k) => {
+      const s = String(k).trim();
+      if (!s) return;
+      localStorage.setItem(`mpx_task_dept_${s}`, cleanDept);
+      const stripped = s.replace(/^sprint-/i, '').trim();
+      if (stripped && stripped !== s) localStorage.setItem(`mpx_task_dept_${stripped}`, cleanDept);
+    });
+  } catch {}
+};
+
+const getCachedTaskDepartment = (t) => {
+  const explicit = String(t?.department || t?.sprint_department || '').trim();
+  if (explicit) return explicit;
+  try {
+    const keys = [t?.id, t?.rawId, t?.task_id].filter(Boolean);
+    for (const k of keys) {
+      const s = String(k).trim();
+      const stripped = s.replace(/^sprint-/i, '').trim();
+      const cached = localStorage.getItem(`mpx_task_dept_${s}`) || (stripped ? localStorage.getItem(`mpx_task_dept_${stripped}`) : '');
+      if (cached && cached.trim()) return cached.trim();
+    }
+  } catch {}
+  return '';
+};
+
 export const normalizeTaskFromBackend = (t) => {
   if (!t) return null;
   const tagList = Array.isArray(t.tags)
@@ -283,6 +312,7 @@ export const normalizeTaskFromBackend = (t) => {
     testerName: t.tester_name || t.testerName || t.tester || t.qa_tester || 'Unassigned',
     tester: t.tester_name || t.testerName || t.tester || t.qa_tester || 'Unassigned',
     roleName: t.role_name || t.roleName || '',
+    department: getCachedTaskDepartment(t),
     priority: t.priority || 'medium',
     status: toFrontendStatus(t.task_status || t.status),
     progress: progressVal,
@@ -400,6 +430,7 @@ export const normalizeTaskToBackend = (data) => {
     creator_role: data.creator_role || data.creatorRole || 'ADMIN',
     creator_name: data.creator_name || data.creatorName || null,
     role_name: data.roleName || data.role_name || null,
+    department: data.department || data.sprintDepartment || data.sprint_department || null,
     reviewer_name: data.reviewerName || data.reviewer_name || null,
     tester_name: data.testerName || data.tester_name || data.tester || data.qa_tester || null,
     review_decision: data.reviewDecision || data.review_decision || null,
@@ -673,10 +704,13 @@ export const taskService = {
           }
         } catch {}
       }
+      const chosenDept = data?.department || data?.sprintDepartment || data?.sprint_department || payload?.department;
+      cacheTaskDepartment([res?.id, res?.rawId, res?.task_id, data?.id, data?.rawId, data?.task_id], chosenDept);
       const normalized = normalizeTaskFromBackend({
         ...res,
         isSprintTask: isSprint,
         is_sprint_task: isSprint,
+        department: res?.department || chosenDept,
         sprint: res?.sprint_duration || data?.sprint || data?.sprint_duration,
         sprint_duration: res?.sprint_duration || data?.sprint || data?.sprint_duration,
         sprintStartDate: res?.sprint_start_date || data?.sprintStartDate || data?.sprint_start_date,
@@ -744,6 +778,7 @@ export const taskService = {
         topicIndex: data.topicIndex,
         created_at: new Date().toISOString(),
       };
+      cacheTaskDepartment([taskId, data?.id, data?.task_id], data?.department || data?.sprintDepartment || data?.sprint_department || payload?.department);
       const normalized = normalizeTaskFromBackend(localTask);
       try {
         window.dispatchEvent(new CustomEvent('mpx_tasks_updated', { detail: normalized }));
@@ -773,11 +808,15 @@ export const taskService = {
       } catch {}
     }
 
+    const chosenDept = data?.department || data?.sprintDepartment || data?.sprint_department || payload?.department;
+    cacheTaskDepartment([rawId, id, data?.id, data?.rawId, data?.task_id], chosenDept);
+
     if (isSprint) {
       const cleanId = String(id).replace(/^[^\d]*/, '') || id;
       try {
         const res = await api.patch(`/api/tasks/sprint/${encodeURIComponent(cleanId)}`, payload);
-        return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true });
+        cacheTaskDepartment([res?.id, res?.rawId, res?.task_id, cleanId], res?.department || chosenDept);
+        return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true, department: res?.department || chosenDept });
       } catch (err) {
         console.warn('Backend update sprint plan unreachable; using fallback local task:', err.message);
         return normalizeTaskFromBackend({ id: rawId, ...payload, ...data, isSprintTask: true, is_sprint_task: true });
@@ -1042,7 +1081,9 @@ export const taskService = {
     invalidateTaskCache();
     const payload = normalizeTaskToBackend({ ...data, isSprintTask: true, is_sprint_task: true });
     const res = await api.post('/api/tasks/sprint/', payload);
-    return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true });
+    const chosenDept = res?.department || data?.department || data?.sprintDepartment || data?.sprint_department || payload?.department;
+    cacheTaskDepartment([res?.id, res?.rawId, res?.task_id, data?.id, data?.task_id], chosenDept);
+    return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true, department: chosenDept });
   },
 
   closeSprint: async (data) => {
@@ -1062,7 +1103,9 @@ export const taskService = {
     const cleanId = rawId.replace(/^sprint-/i, '').trim();
     const payload = normalizeTaskToBackend({ ...data, isSprintTask: true, is_sprint_task: true });
     const res = await api.patch(`/api/tasks/sprint/${encodeURIComponent(cleanId)}`, payload);
-    return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true });
+    const chosenDept = res?.department || data?.department || data?.sprintDepartment || data?.sprint_department || payload?.department;
+    cacheTaskDepartment([rawId, cleanId, res?.id, res?.rawId, res?.task_id, data?.id, data?.task_id], chosenDept);
+    return normalizeTaskFromBackend({ ...res, isSprintTask: true, is_sprint_task: true, department: chosenDept });
   },
 
   deleteSprintPlan: async (id) => {
@@ -1074,6 +1117,118 @@ export const taskService = {
     } catch {
       return await api.delete(`/api/tasks/sprint/${encodeURIComponent(cleanId)}`);
     }
+  },
+
+  getSprintBoardSummary: async (mode = 'active') => {
+    try {
+      return await api.get('/api/tasks/sprint/board-summary', { params: { mode } });
+    } catch {
+      return null;
+    }
+  },
+
+  bulkCreateSprintPlans: async (tasksList = []) => {
+    if (!Array.isArray(tasksList) || tasksList.length === 0) return [];
+    invalidateTaskCache();
+    const payloads = tasksList.map((d) => normalizeTaskToBackend({ ...d, isSprintTask: true, is_sprint_task: true }));
+    try {
+      const res = await api.post('/api/tasks/sprint/bulk-create', { tasks: payloads });
+      const items = Array.isArray(res) ? res : [];
+      return items.map((item, idx) => {
+        const orig = tasksList[idx] || {};
+        const chosenDept = item?.department || orig?.department || orig?.sprintDepartment || orig?.sprint_department || payloads[idx]?.department;
+        cacheTaskDepartment([item?.id, item?.rawId, item?.task_id, orig?.id, orig?.task_id], chosenDept);
+        return normalizeTaskFromBackend({ ...item, isSprintTask: true, is_sprint_task: true, department: chosenDept });
+      });
+    } catch (err) {
+      // Fallback to sequential creation only if endpoint is unavailable (404/405)
+      if (err?.response?.status && ![404, 405].includes(err.response.status)) {
+        throw err;
+      }
+      const created = [];
+      for (const item of tasksList) {
+        created.push(await taskService.createTask(item));
+      }
+      return created;
+    }
+  },
+
+  applyCommonLeaveBulk: async ({ taskIds = [], addedDates = [], removedDates = [], taskUpdates = [] }) => {
+    invalidateTaskCache();
+    const numericIds = taskIds
+      .map((id) => parseInt(String(id).replace(/^sprint-/i, ''), 10))
+      .filter((n) => !isNaN(n) && n > 0);
+    const formattedUpdates = (taskUpdates || [])
+      .map((u) => ({
+        task_id: parseInt(String(u.taskId ?? u.task_id ?? '').replace(/^sprint-/i, ''), 10),
+        leave_dates: u.leaveDates ?? u.leave_dates ?? null,
+        estimated_hours: u.estimatedHours ?? u.estimated_hours ?? null,
+      }))
+      .filter((u) => !isNaN(u.task_id) && u.task_id > 0);
+
+    const res = await api.patch('/api/tasks/sprint/common-leave', {
+      task_ids: numericIds,
+      added_dates: addedDates,
+      removed_dates: removedDates,
+      task_updates: formattedUpdates,
+    });
+    const items = Array.isArray(res) ? res : [];
+    return items.map((item) => normalizeTaskFromBackend({ ...item, isSprintTask: true, is_sprint_task: true }));
+  },
+
+  bulkDeleteSprintPlans: async (taskIds = []) => {
+    invalidateTaskCache();
+    const numericIds = taskIds
+      .map((id) => parseInt(String(id).replace(/^sprint-/i, ''), 10))
+      .filter((n) => !isNaN(n) && n > 0);
+    if (numericIds.length === 0) return { success: true, deleted_count: 0 };
+    return await api.post('/api/tasks/sprint/bulk-delete', { task_ids: numericIds });
+  },
+
+  bulkCloseSprint: async ({
+    taskIds = [],
+    sprintDuration = '2 Weeks',
+    sprintStartDate = null,
+    sprintClosingDate = null,
+    closingStatus = 'Delivered',
+    closerRole = null,
+    closerName = null,
+    taskActualHours = {},
+    taskUpdates = [],
+  }) => {
+    invalidateTaskCache();
+    const numericIds = taskIds
+      .map((id) => parseInt(String(id).replace(/^sprint-/i, ''), 10))
+      .filter((n) => !isNaN(n) && n > 0);
+    const formattedUpdates = (taskUpdates || [])
+      .map((u) => ({
+        task_id: parseInt(String(u.taskId ?? u.task_id ?? '').replace(/^sprint-/i, ''), 10),
+        estimated_hours: u.estimatedHours ?? u.estimated_hours ?? null,
+        actual_hours: u.actualHours ?? u.actual_hours ?? null,
+        task_status: u.taskStatus ?? u.task_status ?? u.status ?? null,
+        bugs: u.bugs ?? null,
+        remarks: u.remarks ?? null,
+        leave_dates: u.leaveDates ?? u.leave_dates ?? null,
+        leave_hours: u.leaveHours ?? u.leave_hours ?? null,
+        department: u.department ?? null,
+      }))
+      .filter((u) => !isNaN(u.task_id) && u.task_id > 0);
+    const res = await api.post('/api/tasks/sprint/bulk-close', {
+      task_ids: numericIds,
+      sprint_duration: sprintDuration,
+      sprint_start_date: sprintStartDate,
+      sprint_closing_date: sprintClosingDate,
+      closing_status: closingStatus,
+      closer_role: closerRole,
+      closer_name: closerName,
+      task_actual_hours: taskActualHours,
+      task_updates: formattedUpdates,
+    });
+    const items = Array.isArray(res?.tasks) ? res.tasks : [];
+    return {
+      ...res,
+      tasks: items.map((item) => normalizeTaskFromBackend({ ...item, isSprintTask: true, is_sprint_task: true })),
+    };
   },
 
   getSprintMatrix: async (sprintDuration) => {

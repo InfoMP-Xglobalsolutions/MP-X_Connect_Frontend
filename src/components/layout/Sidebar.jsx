@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, PanelLeftClose, ChevronRight } from 'lucide-react';
 import { useSidebar } from '../../context/SidebarContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { NAVIGATION_ITEMS } from '../../constants/navigation';
@@ -77,6 +77,9 @@ export const Sidebar = () => {
     activeSubmenu,
     setActiveSubmenu,
     setHasSubmenu,
+    setCanShowSubmenu,
+    isSubmenuClosed,
+    setIsSubmenuClosed,
   } = useSidebar();
   const { hasPermission } = usePermissions();
   const location = useLocation();
@@ -202,9 +205,11 @@ export const Sidebar = () => {
     return currentActiveItem?.children || [];
   }, [currentActiveItem]);
 
-  const hasSubmenu = useMemo(() => {
+  const hasSubmenuItems = useMemo(() => {
     return Boolean(currentSubmenuItems && currentSubmenuItems.length > 0);
   }, [currentSubmenuItems]);
+
+  const hasSubmenu = hasSubmenuItems && !isSubmenuClosed;
 
   const [lastSubmenuItems, setLastSubmenuItems] = useState([]);
 
@@ -217,10 +222,13 @@ export const Sidebar = () => {
   const displaySubmenuItems = hasSubmenu ? currentSubmenuItems : lastSubmenuItems;
 
   useEffect(() => {
+    if (setCanShowSubmenu) {
+      setCanShowSubmenu(hasSubmenuItems);
+    }
     if (setHasSubmenu) {
       setHasSubmenu(hasSubmenu);
     }
-  }, [hasSubmenu, setHasSubmenu]);
+  }, [hasSubmenuItems, hasSubmenu, setCanShowSubmenu, setHasSubmenu]);
 
   const handleRailItemClick = (item) => {
     if (item.id === 'messages') {
@@ -229,10 +237,23 @@ export const Sidebar = () => {
     }
 
     const itemHasChildren = Boolean(item.children && item.children.length > 0);
-    if (setHasSubmenu) {
-      setHasSubmenu(itemHasChildren);
+    if (setCanShowSubmenu) {
+      setCanShowSubmenu(itemHasChildren);
     }
     if (itemHasChildren) {
+      const isSameModule = item.id === currentActiveModuleId && (activeSubmenu === item.id || !activeSubmenu);
+      if (isSameModule) {
+        const nextClosed = !isSubmenuClosed;
+        setIsSubmenuClosed(nextClosed);
+        if (setHasSubmenu) {
+          setHasSubmenu(!nextClosed);
+        }
+      } else {
+        setIsSubmenuClosed(false);
+        if (setHasSubmenu) {
+          setHasSubmenu(true);
+        }
+      }
       setActiveSubmenu(item.id);
       if (item.path) {
         startTransition(() => {
@@ -240,6 +261,10 @@ export const Sidebar = () => {
         });
       }
     } else {
+      setIsSubmenuClosed(false);
+      if (setHasSubmenu) {
+        setHasSubmenu(false);
+      }
       setActiveSubmenu(null);
       if (item.path) {
         startTransition(() => {
@@ -409,6 +434,19 @@ export const Sidebar = () => {
         )}
       </div>
 
+      {/* Reopen Sub-sidebar Tab on Left Edge of Page (visible when sub-sidebar is closed) */}
+      {hasSubmenuItems && isSubmenuClosed && (
+        <button
+          type="button"
+          onClick={() => setIsSubmenuClosed(false)}
+          title="Open sub-sidebar"
+          aria-label="Open sub-sidebar"
+          className="hidden lg:flex fixed top-[78px] left-[68px] z-40 w-5 h-9 items-center justify-center rounded-r-lg bg-[#433C68] hover:bg-[#52497d] text-white shadow-md border border-l-0 border-white/15 transition-colors cursor-pointer"
+        >
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      )}
+
       {/* 3. Column 2: Secondary Submenu Panel (210px wide, GPU-accelerated slide behind Column 1) */}
       <div
         className={cn(
@@ -418,7 +456,21 @@ export const Sidebar = () => {
             : '-translate-x-full pointer-events-none'
         )}
       >
-        <div className="w-[210px] shrink-0 flex-1 overflow-y-auto px-2 py-3 space-y-1 scrollbar-thin">
+        <div className="flex items-center justify-between px-3 pt-3 pb-2 border-b border-white/10 shrink-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-white/75 truncate">
+            {currentActiveItem?.label || 'Menu'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsSubmenuClosed(true)}
+            title="Close sub-sidebar"
+            aria-label="Close sub-sidebar"
+            className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="w-[210px] shrink-0 flex-1 overflow-y-auto px-2 py-2.5 space-y-1 scrollbar-thin">
           {displaySubmenuItems.map((subItem) => {
             const isSubExactActive = location.pathname === subItem.path;
             const subIconName = SUBITEM_ICONS[subItem.id] || 'Circle';

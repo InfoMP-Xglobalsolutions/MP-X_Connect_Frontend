@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Building2 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { setSearchQuery } from '../../store/slices/sprintSlice';
 import SprintMatrix from '../../components/tasks/SprintMatrix';
@@ -13,6 +14,7 @@ export const SprintClose = () => {
   const sprintTasks = useMemo(() => (reduxTasks || []).filter(isSprintTask), [reduxTasks]);
   const dispatch = useDispatch();
   const [closingSprintGroup, setClosingSprintGroup] = useState(() => location.state?.sprintGroup || null);
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
 
   React.useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -27,10 +29,16 @@ export const SprintClose = () => {
       {/* Top Header - Hidden when viewing sprint closing review */}
       {!closingSprintGroup && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
               Closed Sprints
             </h1>
+            {selectedDepartment && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-cyan-300 border border-primary-200 dark:border-primary-800 text-xs font-bold">
+                <Building2 className="w-3.5 h-3.5" />
+                {selectedDepartment}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -48,6 +56,8 @@ export const SprintClose = () => {
           isClosedView={true}
           tasks={sprintTasks}
           onOpenSprintClosing={(sprintGroup) => setClosingSprintGroup(sprintGroup)}
+          selectedDepartment={selectedDepartment}
+          onSelectDepartment={setSelectedDepartment}
         />
       )}
     </div>

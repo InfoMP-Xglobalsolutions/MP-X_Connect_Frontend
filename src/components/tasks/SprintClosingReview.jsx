@@ -708,14 +708,17 @@ export const SprintClosingReview = ({
         sprintGroup?.sprintKey ||
         (derivedStartDate ? `${cleanSprintName}__${derivedStartDate}` : cleanSprintName);
 
+      const extraPayloads = [];
+      const existingPayloads = [];
+
       for (let i = 0; i < closingTasks.length; i++) {
         const t = closingTasks[i];
         const tId = t.rawId || t.id;
         const actHoursNum = Number(t.actualHours);
         const estHoursNum = Number(t.estimatedHours) || 0;
         let finalStatus = t.status;
-        if (finalStatus !== 'Completed' && finalStatus !== 'In Progress') {
-          finalStatus = (actHoursNum <= estHoursNum && actHoursNum > 0) ? 'Completed' : 'In Progress';
+        if (!['Delivered', 'Completed', 'Needs Improvement'].includes(finalStatus)) {
+          finalStatus = actHoursNum <= estHoursNum ? 'Delivered' : 'Needs Improvement';
         }
 
         const taskStart = String(
@@ -763,6 +766,7 @@ export const SprintClosingReview = ({
           due_date: taskClosing,
           isSprintTask: true,
           is_sprint_task: true,
+          department: t.department || t.rawTask?.department || t.sprint_department || sprintGroup?.department || '',
           employee: t.employee,
           assignee: t.employee,
           assigned_employee: t.employee,
@@ -774,40 +778,74 @@ export const SprintClosingReview = ({
           planning_hours: t.plannedHours !== undefined ? t.plannedHours : (t.planningHours !== undefined ? t.planningHours : t.planHrs),
         };
 
-        // Check if this is a newly added extra task or existing task
         if (t.isExtraTask && !t.rawId) {
-          let created = null;
-          try {
-            created = await taskService.createTask(payload);
-          } catch {
-            created = payload;
-          }
-          const finalCreated = created ? { ...payload, ...created } : payload;
-          dispatch(addTask(finalCreated));
-          try {
-            dispatch(addSprintTask(finalCreated));
-          } catch {}
+          extraPayloads.push(payload);
         } else {
-          // Redux update
-          dispatch(updateTask(payload));
-          try {
-            dispatch(updateSprintTask(payload));
-          } catch {}
+          existingPayloads.push(payload);
+        }
+      }
 
-          // Backend update
-          try {
-            if (taskService.updateSprintPlan) {
-              try {
-                await taskService.updateSprintPlan(tId, payload);
-              } catch {
-                await taskService.updateTask(tId, payload);
-              }
-            } else {
-              await taskService.updateTask(tId, payload);
-            }
-          } catch (apiErr) {
-            console.warn(`Could not sync task ${tId} to backend:`, apiErr);
+      if (extraPayloads.length > 0) {
+        try {
+          const createdExtras = await taskService.bulkCreateSprintPlans(extraPayloads);
+          createdExtras.forEach((created, idx) => {
+            const finalCreated = created ? { ...extraPayloads[idx], ...created } : extraPayloads[idx];
+            dispatch(addTask(finalCreated));
+            try { dispatch(addSprintTask(finalCreated)); } catch {}
+          });
+        } catch {
+          extraPayloads.forEach((p) => {
+            dispatch(addTask(p));
+            try { dispatch(addSprintTask(p)); } catch {}
+          });
+        }
+      }
+
+      let bulkCloseHandledNotifications = false;
+      if (existingPayloads.length > 0) {
+        existingPayloads.forEach((p) => {
+          dispatch(updateTask(p));
+          try { dispatch(updateSprintTask(p)); } catch {}
+        });
+        try {
+          const bulkRes = await taskService.bulkCloseSprint({
+            taskIds: existingPayloads.map((p) => p.id),
+            sprintDuration: cleanSprintName,
+            sprintStartDate: derivedStartDate || null,
+            sprintClosingDate: sprintClosingDate || null,
+            closingStatus: 'Delivered',
+            closerRole: currentUser?.role || authRole || null,
+            closerName: currentUser?.name || currentUser?.full_name || null,
+            taskUpdates: existingPayloads.map((p) => ({
+              taskId: p.id,
+              estimatedHours: p.estimated_hours,
+              actualHours: p.actual_hours,
+              taskStatus: p.task_status,
+              bugs: p.bugs,
+              remarks: p.remarks,
+              leaveDates: p.leave_dates,
+              leaveHours: p.leave_hours,
+              department: p.department,
+            })),
+          });
+          if (bulkRes?.success) {
+            bulkCloseHandledNotifications = true;
           }
+        } catch (bulkErr) {
+          console.warn('bulkCloseSprint fallback to per-task update:', bulkErr);
+          await Promise.all(
+            existingPayloads.map(async (p) => {
+              try {
+                if (taskService.updateSprintPlan) {
+                  await taskService.updateSprintPlan(p.id, p);
+                } else {
+                  await taskService.updateTask(p.id, p);
+                }
+              } catch (apiErr) {
+                console.warn(`Could not sync task ${p.id} to backend:`, apiErr);
+              }
+            })
+          );
         }
       }
 
@@ -819,8 +857,16 @@ export const SprintClosingReview = ({
       } catch {}
       if (!Array.isArray(closedList)) closedList = [];
 
+      const deptLower = String(
+        sprintGroup?.department ||
+        closingTasks[0]?.department ||
+        closingTasks[0]?.rawTask?.department ||
+        ''
+      ).trim().toLowerCase();
+
       const keysToSave = Array.from(
         new Set([
+          deptLower && derivedStartDate ? `${deptLower}__${cleanSprintName}__${derivedStartDate}` : null,
           effectiveSprintKey,
           derivedStartDate ? `${cleanSprintName}__${derivedStartDate}` : null,
           sprintGroup?.sprintKey,
@@ -842,29 +888,31 @@ export const SprintClosingReview = ({
         localStorage.setItem('mpx_closed_sprints_timestamps', JSON.stringify(tsMap));
       } catch {}
 
-      // Notify backend of sprint closure for each affected employee
-      try {
-        const uniqueEmployees = Array.from(new Set(closingTasks.map((t) => t.employee).filter(Boolean)));
-        for (const emp of uniqueEmployees) {
-          const empTasks = closingTasks.filter((t) => t.employee === emp);
-          const taskIds = empTasks.map((t) => t.rawId || t.id).filter(Boolean);
-          if (taskService.closeSprint) {
-            await taskService.closeSprint({
-              sprint_duration: cleanSprintName,
-              sprint_start_date: derivedStartDate || undefined,
-              sprint_closing_date: sprintClosingDate || undefined,
-              assigned_employee: emp,
-              task_ids: taskIds,
-              closing_status: 'Completed',
-              closer_role: currentUser?.role || authRole,
-              closer_name: currentUser?.name || currentUser?.full_name,
-              project_name: empTasks[0]?.projectName || empTasks[0]?.project_association || undefined,
-              project_id: empTasks[0]?.projectId || empTasks[0]?.project_id || undefined,
-            });
+      // Notify backend of sprint closure for each affected employee (only if bulkCloseSprint didn't already dispatch)
+      if (!bulkCloseHandledNotifications) {
+        try {
+          const uniqueEmployees = Array.from(new Set(closingTasks.map((t) => t.employee).filter(Boolean)));
+          for (const emp of uniqueEmployees) {
+            const empTasks = closingTasks.filter((t) => t.employee === emp);
+            const taskIds = empTasks.map((t) => t.rawId || t.id).filter(Boolean);
+            if (taskService.closeSprint) {
+              await taskService.closeSprint({
+                sprint_duration: cleanSprintName,
+                sprint_start_date: derivedStartDate || undefined,
+                sprint_closing_date: sprintClosingDate || undefined,
+                assigned_employee: emp,
+                task_ids: taskIds,
+                closing_status: 'Completed',
+                closer_role: currentUser?.role || authRole,
+                closer_name: currentUser?.name || currentUser?.full_name,
+                project_name: empTasks[0]?.projectName || empTasks[0]?.project_association || undefined,
+                project_id: empTasks[0]?.projectId || empTasks[0]?.project_id || undefined,
+              });
+            }
           }
+        } catch (closeNotifErr) {
+          console.warn('Failed dispatching sprint close notification:', closeNotifErr);
         }
-      } catch (closeNotifErr) {
-        console.warn('Failed dispatching sprint close notification:', closeNotifErr);
       }
 
       // Trigger sync event for other components
@@ -904,17 +952,16 @@ export const SprintClosingReview = ({
     <div className="w-full space-y-6 animate-fade-in pb-16">
       {/* Top Header & Navigation (optional standalone switcher if rendered outside SprintPlan) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="mb-2">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </button>
-          </div>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleBack}
+            title="Back"
+            aria-label="Back"
+            className="hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
           <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
             {isSprintAlreadyClosed ? 'Edit Closed Sprint' : 'Sprint Closing'}
           </h1>

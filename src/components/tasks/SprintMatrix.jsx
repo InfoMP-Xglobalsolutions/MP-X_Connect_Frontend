@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import Button from '../common/Button';
+import Modal from '../common/Modal';
 import SprintTaskModal from './SprintTaskModal';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { setEmployees } from '../../store/slices/employeeSlice';
@@ -39,8 +40,8 @@ import {
   setTasks,
 } from '../../store/slices/taskSlice';
 import { taskService } from '../../services/taskService';
-import { Plus, Download, Printer, Search, Edit2, Trash2, Calendar, Clock, FileSpreadsheet, CheckCircle, BarChart3, PieChart as PieIcon, TrendingUp, Users, X, ChevronLeft, ChevronRight, ChevronDown, RotateCcw } from 'lucide-react';
-import { downloadSprintPlanExcel, exportSprintLetterheadPDF, formatDateAndDay, formatLeaveDateShort, calculateClosingFriday, snapToMonday, getSprintCapacityHours, isSprintTask, canUserManageSprint, sanitizeTaskType } from '../../utils/helpers';
+import { Plus, Download, Printer, Search, Edit2, Trash2, Eye, Calendar, Clock, FileSpreadsheet, CheckCircle, BarChart3, PieChart as PieIcon, TrendingUp, Users, X, ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Building2, ArrowLeft, ArrowRight } from 'lucide-react';
+import { downloadSprintPlanExcel, exportSprintLetterheadPDF, formatDateAndDay, formatLeaveDateShort, calculateClosingFriday, snapToMonday, getSprintCapacityHours, getSprintWorkdaysList, isSprintTask, canUserManageSprint, sanitizeTaskType } from '../../utils/helpers';
 import { useAuth } from '../../hooks/useAuth';
 import { notificationService } from '../../services/notificationService';
 import { setNotifications } from '../../store/slices/notificationSlice';
@@ -193,8 +194,34 @@ export const SprintMatrix = ({
   isClosedView = false,
   onOpenSprintClosing,
   onOpenAddSprint,
+  selectedDepartment: externalSelectedDepartment,
+  onSelectDepartment: externalOnSelectDepartment,
 } = {}) => {
   const [internalShowCharts, setInternalShowCharts] = useState(false);
+  const [commonLeaveModalGroup, setCommonLeaveModalGroup] = useState(null);
+  const [commonLeaveSelectedDates, setCommonLeaveSelectedDates] = useState([]);
+  const [commonLeaveTaskHours, setCommonLeaveTaskHours] = useState({});
+  const [isApplyingCommonLeave, setIsApplyingCommonLeave] = useState(false);
+  const [viewEmployeeModalData, setViewEmployeeModalData] = useState(null);
+  const [viewSprintModalGroup, setViewSprintModalGroup] = useState(null);
+  const [exportExcelModalOpen, setExportExcelModalOpen] = useState(false);
+  const [internalSelectedDepartmentView, setInternalSelectedDepartmentView] = useState(null);
+  const selectedDepartmentView = externalSelectedDepartment !== undefined ? externalSelectedDepartment : internalSelectedDepartmentView;
+  const setSelectedDepartmentView = externalOnSelectDepartment || setInternalSelectedDepartmentView;
+  const [selectedClosedSprintKey, setSelectedClosedSprintKey] = useState(null);
+  const tableScrollRefs = useRef({});
+  const [scrollMetrics, setScrollMetrics] = useState({});
+
+  const syncScrollMetrics = (key) => {
+    const el = tableScrollRefs.current[key];
+    if (!el) return;
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    const left = el.scrollLeft;
+    setScrollMetrics((prev) => {
+      if (prev[key]?.left === left && prev[key]?.max === max) return prev;
+      return { ...prev, [key]: { left, max } };
+    });
+  };
   const showCharts = externalShowCharts !== undefined ? externalShowCharts : internalShowCharts;
   const toggleCharts = externalToggleCharts || (() => setInternalShowCharts((prev) => !prev));
   const dispatch = useDispatch();
@@ -234,6 +261,23 @@ export const SprintMatrix = ({
       .map((e) => (e.name || e.full_name || '').trim())
       .filter(Boolean);
   }, [reduxEmployees]);
+
+  const empDeptMap = useMemo(() => {
+    const m = {};
+    (reduxEmployees || []).forEach((e) => {
+      const name = String(e.name || e.full_name || '').trim().toLowerCase();
+      const dept = String(e.department || '').trim();
+      if (name && dept) m[name] = dept;
+    });
+    return m;
+  }, [reduxEmployees]);
+
+  const getTaskDepartment = (t) => {
+    if (!t) return '';
+    const explicit = String(t.department || t.sprint_department || '').trim();
+    if (!explicit || ['general', 'unassigned'].includes(explicit.toLowerCase())) return '';
+    return explicit;
+  };
 
   const normalizeEmpName = (raw) => {
     if (!raw) return '';
@@ -469,10 +513,42 @@ export const SprintMatrix = ({
       const dur = String(t.sprint || t.sprint_duration || t.sprintName || '').trim();
       const rawStart = t.sprintStartDate || t.sprint_start_date || '';
       const startDate = String(rawStart).slice(0, 10);
+      const tDept = getTaskDepartment(t).toLowerCase();
       const sprintKey = t.sprintKey || `${dur}__${startDate}`;
+      const deptSprintKey = tDept ? `${tDept}__${dur}__${startDate}` : sprintKey;
+
+      // Check all sibling tasks belonging to this sprint (scoped by department when present)
+      const siblingTasks = allTasks.filter((task) => {
+        if (isProjectTask(task)) return false;
+        const sDur = String(task.sprint || task.sprint_duration || '').trim();
+        const sStart = String(task.sprintStartDate || task.sprint_start_date || '').slice(0, 10);
+        if (`${sDur}__${sStart}` !== `${dur}__${startDate}`) return false;
+        if (tDept) {
+          const sDept = getTaskDepartment(task).toLowerCase();
+          return sDept === tDept;
+        }
+        return true;
+      });
+
+      // If any task in this sprint is still active/open (e.g. To Do / Backlog / In Progress), it is NOT closed
+      const hasOpenTasks = siblingTasks.some((stk) => {
+        const st = String(stk.status || stk.task_status || '').toLowerCase().trim();
+        return (
+          st === 'todo' ||
+          st.includes('to do') ||
+          st.includes('backlog') ||
+          st.includes('progress') ||
+          st.includes('pending') ||
+          st.includes('open')
+        );
+      });
+      if (hasOpenTasks) {
+        return false;
+      }
 
       // 1. Explicitly closed in closedSprints storage
       if (
+        closedSprints.includes(deptSprintKey) ||
         closedSprints.includes(sprintKey) ||
         (dur && startDate && closedSprints.includes(`${dur}__${startDate}`)) ||
         (dur && closedSprints.includes(dur))
@@ -480,33 +556,19 @@ export const SprintMatrix = ({
         return true;
       }
 
-      // Check all sibling tasks belonging to this sprint
-      const siblingTasks = allTasks.filter((task) => {
-        if (isProjectTask(task)) return false;
-        const sDur = String(task.sprint || task.sprint_duration || '').trim();
-        const sStart = String(task.sprintStartDate || task.sprint_start_date || '').slice(0, 10);
-        return `${sDur}__${sStart}` === sprintKey;
-      });
-
       if (siblingTasks.length === 0) {
-        return Boolean(closedSprints.includes(sprintKey));
+        return Boolean(closedSprints.includes(deptSprintKey) || closedSprints.includes(sprintKey));
       }
 
-      // 2. Or all tasks in this sprint are finalized with actual hours > 0
+      // 2. Or all tasks in this sprint are finalized
       const allFinalized = siblingTasks.every((stk) => {
         const st = String(stk.status || stk.task_status || '').toLowerCase().trim();
-        const act = Number(
-          stk.actualHours !== undefined && stk.actualHours !== null
-            ? stk.actualHours
-            : stk.actual_hours || 0
-        );
         return (
-          (st === 'delivered' ||
-            st === 'completed' ||
-            st === 'needs improvement' ||
-            st === 'closed' ||
-            st === 'done') &&
-          act > 0
+          st === 'delivered' ||
+          st === 'completed' ||
+          st === 'needs improvement' ||
+          st === 'closed' ||
+          st === 'done'
         );
       });
 
@@ -600,7 +662,7 @@ export const SprintMatrix = ({
     };
   }, [isCalendarOpen]);
 
-  const filteredTasks = useMemo(() => {
+  const baseFilteredTasks = useMemo(() => {
     return allTasks.filter((t) => {
       if (isProjectTask(t)) return false;
       // In active Sprint Plan, hide closed sprints; in Closed Sprint view, show ONLY closed sprints!
@@ -667,6 +729,60 @@ export const SprintMatrix = ({
       return matchesSprint && matchesEmp && matchesType && matchesMonth && matchesWeek && matchesPriority && matchesSearch;
     });
   }, [allTasks, isSprintClosedGroup, isClosedView, selectedMonthYear, closedTimeframe, allClosedSprintGroups, selectedSprint, filterEmployee, filterTaskType, filterMonth, filterWeek, filterPriority, searchQuery, officialEmployeeNames]);
+
+  const departmentOverviewGroups = useMemo(() => {
+    const map = {};
+    const canonicalByLower = {};
+
+    const ensureDeptBucket = (deptName) => {
+      const clean = String(deptName || '').trim();
+      const key = clean.toLowerCase();
+      if (!clean || ['general', 'unassigned'].includes(key)) return null;
+      if (!canonicalByLower[key]) {
+        canonicalByLower[key] = clean;
+        map[clean] = {
+          name: clean,
+          sprintKeys: new Set(),
+          employees: new Set(),
+          taskCount: 0,
+        };
+      }
+      return map[canonicalByLower[key]];
+    };
+
+    const baseDepts = ['Web Development', 'AI & ML', 'Electrical Sector', 'server & Devops'];
+    let savedCustom = [];
+    try {
+      const raw = localStorage.getItem('mpx_sprint_departments');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) savedCustom = parsed;
+      }
+    } catch {}
+    [...baseDepts, ...savedCustom].forEach((d) => ensureDeptBucket(d));
+
+    baseFilteredTasks.forEach((t) => {
+      const dept = getTaskDepartment(t);
+      const bucket = ensureDeptBucket(dept);
+      if (!bucket) return;
+      const dur = String(t.sprint || t.sprint_duration || 'Sprint 1').trim();
+      const startDate = String(t.sprintStartDate || t.sprint_start_date || '').slice(0, 10);
+      const sprintKey = `${dur}__${startDate}`;
+      const rawEmp = String(t.employee || t.assignee || t.assigned_employee || '').trim();
+      const emp = normalizeEmpName(rawEmp) || rawEmp;
+
+      bucket.sprintKeys.add(sprintKey);
+      if (emp) bucket.employees.add(emp);
+      bucket.taskCount += 1;
+    });
+    return Object.values(map);
+  }, [baseFilteredTasks, isClosedView, empDeptMap, officialEmployeeNames]);
+
+  const filteredTasks = useMemo(() => {
+    if (!selectedDepartmentView) return baseFilteredTasks;
+    const targetLower = selectedDepartmentView.toLowerCase().trim();
+    return baseFilteredTasks.filter((t) => getTaskDepartment(t).toLowerCase().trim() === targetLower);
+  }, [baseFilteredTasks, selectedDepartmentView, empDeptMap, officialEmployeeNames]);
 
   const groupedBySprint = useMemo(() => {
     const map = {};
@@ -949,27 +1065,48 @@ export const SprintMatrix = ({
     return `Sprint Plan Report.${extension}`;
   };
 
-  const handleExportExcel = () => {
-    if (filteredTasks.length === 0) return;
+  const exportGroupsToExcel = (groupsToExport, customTitle = null) => {
+    if (!groupsToExport || groupsToExport.length === 0) return;
+
+    const tasksToExport = groupsToExport.flatMap((g) => g.tasks || []);
+    if (tasksToExport.length === 0) return;
+
+    let compCount = 0;
+    let delCount = 0;
+    let estHrs = 0;
+    let actHrs = 0;
+    tasksToExport.forEach((t) => {
+      const est = Number(t.estimatedHours || t.estimated_hours) || 0;
+      const act = Number(t.actualHours || t.actual_hours) || 0;
+      estHrs += est;
+      actHrs += act;
+      const st = String(t.status || t.task_status || '').toLowerCase();
+      if (st === 'delivered' || st === 'completed' || st === 'done') compCount += 1;
+      else if (st === 'needs improvement' || (act > est && est > 0)) delCount += 1;
+    });
+    const effPct = estHrs > 0 ? Math.min(100, Math.round((actHrs / estHrs) * 100)) : 0;
+
+    const singleGroup = groupsToExport.length === 1 ? groupsToExport[0] : null;
+    const labelName = singleGroup ? singleGroup.sprintName : (selectedSprint || 'All Sprints');
 
     const analyticsAoa = [
       ['ACTIVE SPRINT PERFORMANCE & ANALYTICS REPORT'],
       ['Generated On', new Date().toLocaleString()],
-      ['Selected Sprint', selectedSprint || 'All Sprints'],
+      ['Selected Sprint', labelName],
       [],
       ['1. SPRINT OVERVIEW METRICS'],
       ['Metric', 'Value'],
-      ['Sprint Duration', selectedSprint || 'All Active Sprints'],
-      ['Total Sprint Tasks', filteredTasks.length],
-      ['Completed Tasks', completedCount],
-      ['Delayed Tasks', delayedCount],
-      ['Total Estimated Hours', totalEstimatedHours],
-      ['Total Actual Hours', totalActualHours],
-      ['Team Efficiency %', `${efficiencyPercent}%`],
+      ['Sprint Duration', labelName],
+      ['Total Sprint Tasks', tasksToExport.length],
+      ['Completed Tasks', compCount],
+      ['Delayed Tasks', delCount],
+      ['Total Estimated Hours', estHrs],
+      ['Total Actual Hours', actHrs],
+      ['Team Efficiency %', `${effPct}%`],
       [],
       ['2. SPRINT BREAKDOWN BY TIMELINE & DETAILS'],
       ['Sprint Name', 'Duration', 'Work Days', 'Start Date', 'End Date', 'Month', 'Status', 'Total Tasks'],
-      ...Object.values(groupedBySprint).map((g) => [
+      ...groupsToExport.map((g) => [
         g.sprintName,
         g.sprintName,
         g.sprintName.toLowerCase().includes('month') ? 'Month Workdays' : 'Mon - Fri',
@@ -977,40 +1114,42 @@ export const SprintMatrix = ({
         formatDateAndDay(g.sprintClosingDate),
         g.month,
         g.isSprintClosed ? 'Completed' : 'Active',
-        g.tasks.length,
+        (g.tasks || []).length,
       ]),
-      [],
-      ['3. TASK STATUS DISTRIBUTION'],
-      ['Status', 'Task Count', 'Percentage'],
-      ...statusChartData.map((s) => [s.name, s.value, `${Math.round((s.value / filteredTasks.length) * 100)}%`]),
-      [],
-      ['4. EMPLOYEE TASK DISTRIBUTION & HOURS'],
-      ['Employee Name', 'Assigned Tasks', 'Estimated Hours', 'Actual Hours'],
-      ...empChartData.map((e) => {
-        const empHours = hoursChartData.find((h) => h.name === e.name) || { estimated: 0, actual: 0 };
-        return [e.name, e.tasks, empHours.estimated, empHours.actual];
-      }),
-      [],
-      ['5. PLANNED VS ACTUAL HOURS COMPARISON'],
-      ['Employee', 'Planned Hours', 'Estimated Hours', 'Actual Hours', 'Variance (Est - Act)'],
-      ...hoursChartData.map((h) => [h.name, h.planned, h.estimated, h.actual, h.estimated - h.actual]),
     ];
 
-    const exportFileName = getSprintExportFileName('xlsx');
-    const sheetTabName = exportFileName.replace(/\.xlsx$/i, '');
+    const rawFileBase = singleGroup
+      ? `Sprint Plan - ${singleGroup.sprintName}${singleGroup.sprintStartDate ? ` (${String(singleGroup.sprintStartDate).slice(0, 10)})` : ''}`
+      : (customTitle || 'Sprint Plan Report');
+    const safeFileBase = rawFileBase.replace(/[\\/:*?"<>|]/g, '-').trim();
+    const exportFileName = `${safeFileBase}.xlsx`;
+    const sheetTabName = safeFileBase.slice(0, 31);
 
     downloadSprintPlanExcel({
-      sprintGroups: Object.values(groupedBySprint),
+      sprintGroups: groupsToExport,
       kpiMetrics: {
-        completedTasks: completedCount,
-        delayedTasks: delayedCount,
-        totalActualHours,
-        efficiencyPercent,
+        completedTasks: compCount,
+        delayedTasks: delCount,
+        totalActualHours: actHrs,
+        efficiencyPercent: effPct,
       },
       analyticsAoa,
       filename: exportFileName,
       sheetName: sheetTabName,
     });
+  };
+
+  const handleExportExcel = (targetGroup = null) => {
+    if (targetGroup && targetGroup.tasks) {
+      exportGroupsToExcel([targetGroup]);
+      return;
+    }
+    if (displayedSprintGroups.length === 0) return;
+    if (displayedSprintGroups.length === 1) {
+      exportGroupsToExcel([displayedSprintGroups[0]]);
+      return;
+    }
+    setExportExcelModalOpen(true);
   };
   const handleExportPDF = () => {
     if (filteredTasks.length === 0) return;
@@ -1567,32 +1706,217 @@ export const SprintMatrix = ({
     return;
   };
 
+  const handleOpenCommonLeaveModal = (sprintGroup) => {
+    if (!sprintGroup) return;
+    const empLists = Object.values(sprintGroup.employeesMap || {});
+    let initialCommon = [];
+    if (empLists.length > 0) {
+      const firstDates = Array.isArray(empLists[0][0]?.leaveDates) ? empLists[0][0].leaveDates : [];
+      initialCommon = firstDates.filter((d) =>
+        empLists.every((tasksForEmp) => {
+          const empDates = Array.isArray(tasksForEmp[0]?.leaveDates) ? tasksForEmp[0].leaveDates : [];
+          return empDates.includes(d);
+        })
+      );
+    }
+    const hoursMap = {};
+    (sprintGroup.tasks || []).forEach((t) => {
+      const k = String(t.rawId || t.id);
+      hoursMap[k] = Number(t.estimatedHours ?? t.estimated_hours ?? 0);
+    });
+    setCommonLeaveTaskHours(hoursMap);
+    setCommonLeaveSelectedDates(initialCommon);
+    setCommonLeaveModalGroup({ ...sprintGroup, _initialCommonDates: initialCommon });
+  };
+
+  const handleToggleCommonLeaveDateModal = (dateStr) => {
+    setCommonLeaveSelectedDates((prev) =>
+      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
+    );
+  };
+
+  const handleAutoAdjustEmployeeHours = (empTasks, targetPlanHrs) => {
+    if (!Array.isArray(empTasks) || empTasks.length === 0) return;
+    const currentTotal = empTasks.reduce((sum, t) => {
+      const k = String(t.rawId || t.id);
+      return sum + (Number(commonLeaveTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours) || 0);
+    }, 0);
+
+    setCommonLeaveTaskHours((prev) => {
+      const next = { ...prev };
+      if (currentTotal <= 0) {
+        return next;
+      }
+      let remaining = targetPlanHrs;
+      empTasks.forEach((t, idx) => {
+        const k = String(t.rawId || t.id);
+        const cur = Number(prev[k] ?? t.estimatedHours ?? t.estimated_hours) || 0;
+        if (idx === empTasks.length - 1) {
+          next[k] = Math.max(0, Math.round(remaining * 10) / 10);
+        } else {
+          const scaled = Math.max(0, Math.round((cur / currentTotal) * targetPlanHrs));
+          next[k] = scaled;
+          remaining -= scaled;
+        }
+      });
+      return next;
+    });
+  };
+
+  const handleApplyCommonLeaveToSprint = async () => {
+    if (!commonLeaveModalGroup || isApplyingCommonLeave) return;
+    setIsApplyingCommonLeave(true);
+    try {
+      const initialCommon = commonLeaveModalGroup._initialCommonDates || [];
+      const addedDates = commonLeaveSelectedDates.filter((d) => !initialCommon.includes(d));
+      const removedDates = initialCommon.filter((d) => !commonLeaveSelectedDates.includes(d));
+      const sprintTasksList = commonLeaveModalGroup.tasks || [];
+      const taskUpdates = sprintTasksList.map((task) => {
+        const taskKey = String(task.rawId || task.id);
+        const existing = Array.isArray(task.leaveDates) ? task.leaveDates : [];
+        const nextDates = Array.from(
+          new Set([...existing.filter((d) => !removedDates.includes(d)), ...addedDates])
+        ).sort();
+        const editedEst = commonLeaveTaskHours[taskKey];
+        const nextEstHours =
+          editedEst !== undefined && editedEst !== '' && !isNaN(Number(editedEst))
+            ? Number(editedEst)
+            : Number(task.estimatedHours ?? task.estimated_hours ?? 0);
+        return {
+          taskId: task.rawId || task.id,
+          leaveDates: nextDates,
+          estimatedHours: nextEstHours,
+        };
+      });
+
+      let updates = null;
+      try {
+        const bulkRes = await taskService.applyCommonLeaveBulk({
+          taskIds: sprintTasksList.map((t) => t.rawId || t.id),
+          addedDates,
+          removedDates,
+          taskUpdates,
+        });
+        const byId = {};
+        bulkRes.forEach((u) => {
+          const k = String(u.rawId || u.id).replace(/^sprint-/i, '');
+          byId[k] = u;
+        });
+        updates = sprintTasksList.map((task, idx) => {
+          const cleanKey = String(task.rawId || task.id).replace(/^sprint-/i, '');
+          const upd = taskUpdates[idx];
+          return {
+            ...task,
+            ...(byId[cleanKey] || {}),
+            leaveDates: upd.leaveDates,
+            leaveHours: upd.leaveDates.length * 8,
+            estimatedHours: upd.estimatedHours,
+            estimated_hours: upd.estimatedHours,
+          };
+        });
+      } catch {
+        updates = await Promise.all(
+          sprintTasksList.map(async (task, idx) => {
+            const upd = taskUpdates[idx];
+            const nextLeaveHours = upd.leaveDates.length * 8;
+            const payload = {
+              ...task,
+              leaveDates: upd.leaveDates,
+              leave_dates: upd.leaveDates,
+              leaveHours: nextLeaveHours,
+              leave_hours: nextLeaveHours,
+              estimatedHours: upd.estimatedHours,
+              estimated_hours: upd.estimatedHours,
+              isSprintTask: true,
+              is_sprint_task: true,
+            };
+            const targetId = task.rawId || task.id;
+            const updated = taskService.updateSprintPlan && /^(sprint-)?\d+$/i.test(String(targetId || '').trim())
+              ? await taskService.updateSprintPlan(targetId, payload)
+              : await taskService.updateTask(targetId, payload);
+            return {
+              ...task,
+              ...updated,
+              leaveDates: upd.leaveDates,
+              leaveHours: nextLeaveHours,
+              estimatedHours: upd.estimatedHours,
+              estimated_hours: upd.estimatedHours,
+            };
+          })
+        );
+      }
+
+      updates.forEach((updated) => {
+        dispatch(updateSprintTask(updated));
+        dispatch(updateTask(updated));
+      });
+
+      try {
+        window.dispatchEvent(new CustomEvent('mpx_tasks_updated'));
+        localStorage.setItem('mpx_tasks_last_updated', String(Date.now()));
+      } catch {}
+
+      setCommonLeaveModalGroup(null);
+      setCommonLeaveSelectedDates([]);
+      setCommonLeaveTaskHours({});
+    } catch (error) {
+      console.error('Failed to apply common leave to sprint:', error);
+      alert(error?.message || 'Failed to apply common leave. Please try again.');
+    } finally {
+      setIsApplyingCommonLeave(false);
+    }
+  };
+
   const performCloseSprint = async () => {
     if (!canManageSprint) return;
     try {
-      const updates = await Promise.all(
-        selectedSprintTasks.map((task) => {
-          const est = Number(task.estimatedHours || task.estimated_hours) || 0;
-          const actVal = task.actualHours !== undefined && task.actualHours !== null ? task.actualHours : task.actual_hours;
-          const hasAct = actVal !== undefined && actVal !== null && String(actVal).trim() !== '' && !isNaN(Number(actVal));
-          const act = hasAct ? Number(actVal) : est;
-          const finalStatus = act <= est ? 'Delivered' : 'Needs Improvement';
+      const taskActualHours = {};
+      selectedSprintTasks.forEach((task) => {
+        const est = Number(task.estimatedHours || task.estimated_hours) || 0;
+        const actVal = task.actualHours !== undefined && task.actualHours !== null ? task.actualHours : task.actual_hours;
+        const hasAct = actVal !== undefined && actVal !== null && String(actVal).trim() !== '' && !isNaN(Number(actVal));
+        const cleanKey = String(task.rawId || task.id).replace(/^sprint-/i, '');
+        taskActualHours[cleanKey] = hasAct ? Number(actVal) : est;
+      });
 
-          const payload = {
-            ...task,
-            status: finalStatus,
-            actualHours: act,
-            actual_hours: act,
-            review_decision: 'approved',
-            isSprintTask: true,
-            is_sprint_task: true,
-          };
+      let updates = null;
+      try {
+        const bulkRes = await taskService.bulkCloseSprint({
+          taskIds: selectedSprintTasks.map((t) => t.rawId || t.id),
+          sprintDuration: selectedSprint || '2 Weeks',
+          sprintStartDate: selectedSprintTasks[0]?.sprintStartDate || selectedSprintTasks[0]?.sprint_start_date || null,
+          sprintClosingDate: selectedSprintTasks[0]?.sprintClosingDate || selectedSprintTasks[0]?.sprint_closing_date || null,
+          closingStatus: 'Delivered',
+          closerRole: user?.role || null,
+          closerName: user?.name || null,
+          taskActualHours,
+        });
+        updates = bulkRes?.tasks || [];
+      } catch {
+        updates = await Promise.all(
+          selectedSprintTasks.map((task) => {
+            const est = Number(task.estimatedHours || task.estimated_hours) || 0;
+            const actVal = task.actualHours !== undefined && task.actualHours !== null ? task.actualHours : task.actual_hours;
+            const hasAct = actVal !== undefined && actVal !== null && String(actVal).trim() !== '' && !isNaN(Number(actVal));
+            const act = hasAct ? Number(actVal) : est;
+            const finalStatus = act <= est ? 'Delivered' : 'Needs Improvement';
 
-          return taskService.updateSprintPlan
-            ? taskService.updateSprintPlan(task.rawId || task.id, payload)
-            : taskService.updateTask(task.rawId || task.id, payload);
-        })
-      );
+            const payload = {
+              ...task,
+              status: finalStatus,
+              actualHours: act,
+              actual_hours: act,
+              review_decision: 'approved',
+              isSprintTask: true,
+              is_sprint_task: true,
+            };
+
+            return taskService.updateSprintPlan
+              ? taskService.updateSprintPlan(task.rawId || task.id, payload)
+              : taskService.updateTask(task.rawId || task.id, payload);
+          })
+        );
+      }
       updates.forEach((updated) => {
         dispatch(updateSprintTask(updated));
       });
@@ -1662,6 +1986,18 @@ export const SprintMatrix = ({
     const weekVal = firstTask.week || firstTask.sprint_week || '';
     const monthVal = sprintGroup.month || firstTask.month || firstTask.sprint_month || '';
 
+    const empLists = Object.values(sprintGroup.employeesMap || {});
+    let commonLeaveDates = [];
+    if (empLists.length > 0) {
+      const firstDates = Array.isArray(empLists[0][0]?.leaveDates) ? empLists[0][0].leaveDates : [];
+      commonLeaveDates = firstDates.filter((d) =>
+        empLists.every((tasksForEmp) => {
+          const empDates = Array.isArray(tasksForEmp[0]?.leaveDates) ? tasksForEmp[0].leaveDates : [];
+          return empDates.includes(d);
+        })
+      );
+    }
+
     setEditingTask(null);
     setIsClosingTask(false);
     setTargetEmployeeForAdd('');
@@ -1671,6 +2007,8 @@ export const SprintMatrix = ({
       closingDate: closingDate,
       week: weekVal,
       month: monthVal,
+      leaveDates: commonLeaveDates,
+      department: selectedDepartmentView || getTaskDepartment(firstTask),
     });
     setIsModalOpen(true);
   };
@@ -1721,8 +2059,9 @@ export const SprintMatrix = ({
       sprintClosingDate: closingDate,
       sprint_closing_date: closingDate,
       tasks: empTasks,
-      employeesMap: sprintGroup?.employeesMap || null,
+      employeesMap: null,
       isPersonEdit: true,
+      isSingleEmployeeEdit: true,
     });
     setIsClosingTask(false);
     setTargetEmployeeForAdd('');
@@ -1749,18 +2088,23 @@ export const SprintMatrix = ({
         setConfirmDialog(null);
         try {
           const allDeletedIdStrings = [];
+          const bulkDeleteIds = empTasks.map((t) => t.rawId || t.id).filter(Boolean);
+          try {
+            await taskService.bulkDeleteSprintPlans(bulkDeleteIds);
+          } catch {
+            for (const task of empTasks) {
+              try {
+                await taskService.deleteTask(task.rawId || task.id);
+              } catch (e) {
+                console.warn('Error deleting task via deleteTask:', e);
+              }
+            }
+          }
           for (const task of empTasks) {
             const rawId = task.rawId || task.id;
             const id = task.id;
             if (rawId) allDeletedIdStrings.push(String(rawId));
             if (id) allDeletedIdStrings.push(String(id));
-
-            try {
-              await taskService.deleteTask(rawId || id);
-            } catch (e) {
-              console.warn('Error deleting task via deleteTask:', e);
-            }
-
             dispatch(deleteSprintTask(rawId));
             dispatch(deleteTask(rawId));
             if (id) {
@@ -1807,11 +2151,15 @@ export const SprintMatrix = ({
     const sprintKey = sprintGroup.sprintKey || `${sprintGroup.sprintName}__${sprintGroup.sprintStartDate}`;
     navigate(`/tasks/sprint-closing/${encodeURIComponent(sprintKey)}`, {
       state: {
-        sprintGroup,
+        sprintGroup: {
+          ...sprintGroup,
+          department: sprintGroup.department || selectedDepartmentView || getTaskDepartment(sprintGroup.tasks?.[0]) || '',
+        },
         sprintKey,
         sprintName: sprintGroup.sprintName,
         sprintStartDate: sprintGroup.sprintStartDate,
         sprintClosingDate: sprintGroup.sprintClosingDate,
+        department: sprintGroup.department || selectedDepartmentView || getTaskDepartment(sprintGroup.tasks?.[0]) || '',
         month: sprintGroup.month,
         tasks: sprintGroup.tasks,
       },
@@ -1967,18 +2315,23 @@ export const SprintMatrix = ({
         setConfirmDialog(null);
         try {
           const allDeletedIdStrings = [];
+          const bulkDeleteIds = sprintGroup.tasks.map((t) => t.rawId || t.id).filter(Boolean);
+          try {
+            await taskService.bulkDeleteSprintPlans(bulkDeleteIds);
+          } catch {
+            for (const task of sprintGroup.tasks) {
+              try {
+                await taskService.deleteTask(task.rawId || task.id);
+              } catch (e) {
+                console.warn('Error deleting task via deleteTask:', e);
+              }
+            }
+          }
           for (const task of sprintGroup.tasks) {
             const rawId = task.rawId || task.id;
             const id = task.id;
             if (rawId) allDeletedIdStrings.push(String(rawId));
             if (id) allDeletedIdStrings.push(String(id));
-
-            try {
-              await taskService.deleteTask(rawId || id);
-            } catch (e) {
-              console.warn('Error deleting task via deleteTask:', e);
-            }
-
             dispatch(deleteSprintTask(rawId));
             dispatch(deleteTask(rawId));
           }
@@ -2015,13 +2368,34 @@ export const SprintMatrix = ({
   return (
     <div className="w-full space-y-4 animate-fade-in text-slate-900 dark:text-slate-100">
       {/* 1. TOP HEADER & SPRINT CONTROLS WITH KPI SUMMARY */}
-      {(uniqueEmployees.length > 1 || isClosedView || filteredTasks.length > 0) && (
+      {(selectedDepartmentView || isClosedView) && (uniqueEmployees.length > 1 || isClosedView || filteredTasks.length > 0) && (
         <div className="w-full">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* SPRINT CONTROLS, FILTERS & ACTION BUTTONS */}
             <div className="flex flex-wrap items-center gap-2.5">
+              {selectedDepartmentView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isClosedView && selectedClosedSprintKey) {
+                      setSelectedClosedSprintKey(null);
+                      dispatch(setFilterEmployee('All'));
+                    } else {
+                      setSelectedDepartmentView(null);
+                      setSelectedClosedSprintKey(null);
+                      dispatch(setFilterEmployee('All'));
+                    }
+                  }}
+                  title={isClosedView && selectedClosedSprintKey ? 'Back to Closed Sprints' : 'Back to Departments'}
+                  aria-label={isClosedView && selectedClosedSprintKey ? 'Back to Closed Sprints' : 'Back to Departments'}
+                  className="inline-flex items-center justify-center p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+
               {/* Filter by Employee */}
-              {uniqueEmployees.length > 1 && (
+              {selectedDepartmentView && (!isClosedView || selectedClosedSprintKey) && uniqueEmployees.length > 1 && (
                 <select
                   value={filterEmployee}
                   onChange={(e) => dispatch(setFilterEmployee(e.target.value))}
@@ -2188,7 +2562,7 @@ export const SprintMatrix = ({
           {/* RIGHT SIDE CORNER: ACTION BUTTONS & KPI MATRIX */}
           <div className="flex items-center justify-end gap-2.5 shrink-0">
             {filteredTasks.length > 0 && (
-              <Button variant="outline" size="sm" icon={Download} onClick={handleExportExcel} title="Download Styled Letter Pad Excel Report">
+              <Button variant="outline" size="sm" icon={Download} onClick={() => handleExportExcel()} title="Download Sprint Plan Excel Report">
                 Export Excel
               </Button>
             )}
@@ -2405,7 +2779,45 @@ export const SprintMatrix = ({
       )}
 
       {/* 3. ENTERPRISE SPRINT PLAN SPREADSHEET MATRIX GROUPED BY SPRINT */}
-      {filteredTasks.length === 0 ? (
+      {!selectedDepartmentView ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {isClosedView
+                ? 'Select a department to view its closed sprint plans.'
+                : 'Select a department to view its active sprint plans.'}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            {departmentOverviewGroups.map((dept) => (
+              <button
+                key={`dept-card-${dept.name}`}
+                type="button"
+                onClick={() => {
+                  setSelectedDepartmentView(dept.name);
+                  setSelectedClosedSprintKey(null);
+                }}
+                className="group text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {dept.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {dept.sprintKeys.size} {isClosedView ? (dept.sprintKeys.size === 1 ? 'Closed Sprint' : 'Closed Sprints') : (dept.sprintKeys.size === 1 ? 'Sprint' : 'Sprints')} &bull; {dept.employees.size} {dept.employees.size === 1 ? 'Employee' : 'Employees'}
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : filteredTasks.length === 0 ? (
         <div className="w-full py-12 text-center space-y-4">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-cyan-400 flex items-center justify-center">
             <FileSpreadsheet className="w-7 h-7" />
@@ -2413,13 +2825,13 @@ export const SprintMatrix = ({
           <div className="max-w-md mx-auto space-y-1">
             <h3 className="text-base font-medium text-slate-900 dark:text-slate-100">
               {isClosedView
-                ? `No Closed Sprints in the Past ${closedTimeframe}`
-                : 'No Active Sprints in Progress'}
+                ? `No Closed Sprints in ${selectedDepartmentView}`
+                : `No Active Sprints in ${selectedDepartmentView}`}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isClosedView
-                ? `There were no sprint plans closed within the past ${closedTimeframe}. Choose another timeframe like Three Months, Six Months, or 1 Year to view older archives.`
-                : 'Closed sprints are archived under Closed Sprint. Create and configure your next active sprint plan using the Add Sprint menu.'}
+                ? `There are no closed sprint plans under ${selectedDepartmentView} for the selected timeframe.`
+                : `No active sprint plans under ${selectedDepartmentView}. Create one using Add Sprint.`}
             </p>
           </div>
           {isClosedView && (
@@ -2436,9 +2848,63 @@ export const SprintMatrix = ({
             </div>
           )}
         </div>
+      ) : isClosedView && !selectedClosedSprintKey ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Select a closed sprint in {selectedDepartmentView} to view details.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {displayedSprintGroups.map((sg) => {
+              const empCount = Object.keys(sg.employeesMap || {}).length;
+              const safeShortDate = (d) => {
+                if (!d) return '';
+                const parsed = new Date(`${String(d).slice(0, 10)}T00:00:00`);
+                return isNaN(parsed.getTime()) ? String(d).slice(0, 10) : formatShortDate(parsed);
+              };
+              const dateRange = sg.sprintStartDate && sg.sprintClosingDate
+                ? `${safeShortDate(sg.sprintStartDate)} — ${safeShortDate(sg.sprintClosingDate)}`
+                : (sg.sprintStartDate ? safeShortDate(sg.sprintStartDate) : '');
+              return (
+                <button
+                  key={`closed-sprint-card-${sg.sprintKey}`}
+                  type="button"
+                  onClick={() => setSelectedClosedSprintKey(sg.sprintKey)}
+                  className="group text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {sg.sprintName}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300">
+                        <CheckCircle className="w-3 h-3" />
+                        Closed
+                      </span>
+                    </div>
+                    {dateRange && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        <span>{dateRange}</span>
+                      </div>
+                    )}
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {empCount} {empCount === 1 ? 'Employee' : 'Employees'} &bull; {(sg.tasks || []).length} {(sg.tasks || []).length === 1 ? 'Task' : 'Tasks'}
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-primary-600 dark:group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="space-y-6">
-          {displayedSprintGroups.map((sprintGroup) => {
+          {(isClosedView && selectedClosedSprintKey
+            ? displayedSprintGroups.filter((sg) => sg.sprintKey === selectedClosedSprintKey)
+            : displayedSprintGroups
+          ).map((sprintGroup) => {
             const {
               sprintKey,
               sprintName,
@@ -2488,11 +2954,11 @@ export const SprintMatrix = ({
             return (
               <div
                 key={sprintKey}
-                className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm overflow-hidden p-4 sm:p-5 space-y-4"
+                className="w-full rounded-2xl bg-white dark:bg-slate-900 overflow-hidden p-2 sm:p-3 space-y-4"
               >
                 {/* Common Sprint Header & Actions Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative group/sprinthead flex flex-wrap items-center gap-2.5 cursor-pointer py-0.5 pr-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <div className="flex items-center gap-2">
                       <h3 className="text-base font-medium text-slate-900 dark:text-slate-100">
                         {sprintName}
@@ -2523,10 +2989,62 @@ export const SprintMatrix = ({
                         Active
                       </span>
                     )}
+
+                    {/* Common Sprint Plan Hover Popup: View, Edit, Delete */}
+                    <div className="absolute left-0 top-full pt-1.5 z-40 opacity-0 pointer-events-none group-hover/sprinthead:opacity-100 group-hover/sprinthead:pointer-events-auto transition-opacity duration-150">
+                      <div className="flex items-center gap-1 p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewSprintModalGroup(sprintGroup);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>View</span>
+                        </button>
+                        {canEditDeleteSprint && canShowEditForSprint && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditSprint(sprintGroup);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-primary-50 dark:hover:bg-primary-950/50 hover:text-primary-600 dark:hover:text-cyan-400 transition-colors cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-primary-600 dark:text-cyan-400" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {canEditDeleteSprint && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteSprint(sprintGroup);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Common Sprint Actions (Outside the table) */}
                   <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => handleExportExcel(sprintGroup)}
+                      title={`Export ${sprintName} to Excel`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Excel</span>
+                    </button>
                     {isSprintClosed ? (
                       <span
                         title="Closed Sprint"
@@ -2547,40 +3065,32 @@ export const SprintMatrix = ({
                       </button>
                     )}
 
-                    {canEditDeleteSprint && (
-                      <>
-                        {canShowEditForSprint && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditSprint(sprintGroup)}
-                            title={
-                              isSprintClosed
-                                ? `Edit ${sprintName} Tasks (Available within 24h of closing)`
-                                : `Edit ${sprintName} Tasks`
-                            }
-                            className="inline-flex items-center gap-1 p-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-primary-600 dark:hover:text-cyan-400 text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Edit</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSprint(sprintGroup)}
-                          title={`Delete ${sprintName} Tasks`}
-                          className="inline-flex items-center gap-1 p-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-600 text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Delete</span>
-                        </button>
-                      </>
+                    {canEditDeleteSprint && !isSprintClosed && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCommonLeaveModal(sprintGroup)}
+                        title="Apply Common Leave to all employees in this sprint"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Common Leave</span>
+                      </button>
                     )}
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[11px] leading-tight min-w-[750px]">
+                <div
+                  ref={(el) => {
+                    if (el) tableScrollRefs.current[sprintKey] = el;
+                  }}
+                  onScroll={() => syncScrollMetrics(sprintKey)}
+                  className="w-full overflow-x-auto pb-1"
+                >
+                  <table
+                    className={`w-full border-collapse text-left text-[11px] leading-tight ${
+                      showCloseColsForGroup ? 'min-w-[1400px]' : 'min-w-[750px]'
+                    }`}
+                  >
                     <thead className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 font-bold uppercase tracking-wider border-b border-slate-300 dark:border-slate-700 select-none">
                       <tr>
                         <th className="border border-slate-300 dark:border-slate-700 py-2 px-2.5 whitespace-nowrap">
@@ -2663,13 +3173,57 @@ export const SprintMatrix = ({
                                   key={task.id ? `${task.id}-${taskIndex}` : `task-${employeeName}-${taskIndex}`}
                                   className="hover:bg-slate-50/90 dark:hover:bg-slate-800/60 transition-colors"
                                 >
-                                  {/* Employee Name */}
+                                  {/* Employee Name with Hover Popup (View, Edit, Delete) */}
                                   {taskIndex === 0 && (
                                     <td
                                       rowSpan={empTasks.length}
-                                      className="border border-slate-300 dark:border-slate-700 py-2.5 px-3 font-bold text-slate-800 dark:text-slate-100 bg-slate-50/40 dark:bg-slate-800/30 align-middle whitespace-nowrap text-xs"
+                                      className="relative group/emp border border-slate-300 dark:border-slate-700 py-2.5 px-3 font-bold text-slate-800 dark:text-slate-100 bg-slate-50/40 dark:bg-slate-800/30 hover:bg-primary-50/40 dark:hover:bg-primary-950/20 align-middle whitespace-nowrap text-xs cursor-pointer transition-colors"
                                     >
-                                      {employeeName}
+                                      <span>{employeeName}</span>
+                                      <div className="absolute left-full top-1/2 -translate-y-1/2 pl-1.5 z-40 opacity-0 pointer-events-none group-hover/emp:opacity-100 group-hover/emp:pointer-events-auto transition-opacity duration-150">
+                                        <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl whitespace-nowrap">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setViewEmployeeModalData({ employeeName, empTasks, sprintGroup });
+                                            }}
+                                            title={`View ${employeeName} sprint tasks`}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                          >
+                                            <Eye className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                                            <span>View</span>
+                                          </button>
+                                          {canEditDeleteSprint && canShowEditForSprint && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleOpenEditPerson(employeeName, empTasks, sprintGroup);
+                                              }}
+                                              title={`Edit ${employeeName} sprint tasks`}
+                                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-primary-50 dark:hover:bg-primary-950/50 hover:text-primary-600 dark:hover:text-cyan-400 transition-colors cursor-pointer"
+                                            >
+                                              <Edit2 className="w-3.5 h-3.5 text-primary-600 dark:text-cyan-400" />
+                                              <span>Edit</span>
+                                            </button>
+                                          )}
+                                          {canEditDeleteSprint && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleDeletePersonTasks(employeeName, empTasks);
+                                              }}
+                                              title={`Delete ${employeeName} sprint tasks`}
+                                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <span>Delete</span>
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
                                     </td>
                                   )}
 
@@ -2687,12 +3241,12 @@ export const SprintMatrix = ({
                                   <td className="border border-slate-300 dark:border-slate-700 py-2 px-2 text-center align-middle">
                                     {normalizePriority(task.priority) ? (
                                       <span
-                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                        className={`text-[9px] font-bold ${
                                           String(task.priority).toLowerCase() === 'high' || String(task.priority).toLowerCase() === 'urgent'
-                                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                            ? 'text-rose-600 dark:text-rose-400'
                                             : String(task.priority).toLowerCase() === 'medium'
-                                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                            : 'bg-slate-500/10 text-slate-600 dark:text-slate-400'
+                                            ? 'text-amber-600 dark:text-amber-400'
+                                            : 'text-slate-600 dark:text-slate-400'
                                         }`}
                                       >
                                         {normalizePriority(task.priority)}
@@ -2826,6 +3380,58 @@ export const SprintMatrix = ({
                     </tbody>
                   </table>
                 </div>
+                {showCloseColsForGroup && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = tableScrollRefs.current[sprintKey];
+                        if (el) {
+                          el.scrollBy({ left: -300, behavior: 'smooth' });
+                        }
+                      }}
+                      title="Scroll left"
+                      aria-label="Scroll table left"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(100, scrollMetrics[sprintKey]?.max || 400)}
+                      value={Math.min(
+                        scrollMetrics[sprintKey]?.left || 0,
+                        Math.max(100, scrollMetrics[sprintKey]?.max || 400)
+                      )}
+                      onChange={(e) => {
+                        const el = tableScrollRefs.current[sprintKey];
+                        if (el) {
+                          const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+                          const val = Number(e.target.value);
+                          el.scrollLeft = maxScroll > 0 ? Math.min(val, maxScroll) : val;
+                          syncScrollMetrics(sprintKey);
+                        }
+                      }}
+                      aria-label="Horizontal table scroll"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = tableScrollRefs.current[sprintKey];
+                        if (el) {
+                          el.scrollBy({ left: 300, behavior: 'smooth' });
+                        }
+                      }}
+                      title="Scroll right"
+                      aria-label="Scroll table right"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -2851,6 +3457,73 @@ export const SprintMatrix = ({
         isClosing={isClosingTask}
       />
 
+      {/* Export Specific Sprint Plan Modal */}
+      <Modal
+        isOpen={exportExcelModalOpen}
+        onClose={() => setExportExcelModalOpen(false)}
+        title="Export Sprint Plan (Excel)"
+        subtitle="Select which sprint plan you want to download"
+        size="md"
+      >
+        <div className="space-y-3">
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {displayedSprintGroups.map((sg) => (
+              <div
+                key={`export-${sg.sprintKey}`}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:border-primary-300 dark:hover:border-primary-700 transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {sg.sprintName}
+                    </span>
+                    {sg.month && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        {sg.month}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {sg.sprintStartDate && sg.sprintClosingDate
+                      ? `${formatDateAndDay(sg.sprintStartDate)} → ${formatDateAndDay(sg.sprintClosingDate)}`
+                      : ''}{' '}
+                    • {Object.keys(sg.employeesMap || {}).length} employee(s)
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={Download}
+                  onClick={() => {
+                    exportGroupsToExcel([sg]);
+                    setExportExcelModalOpen(false);
+                  }}
+                >
+                  Download
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                exportGroupsToExcel(displayedSprintGroups);
+                setExportExcelModalOpen(false);
+              }}
+              className="text-xs font-semibold text-primary-600 dark:text-cyan-400 hover:underline cursor-pointer"
+            >
+              Download All ({displayedSprintGroups.length})
+            </button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setExportExcelModalOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Dynamic ConfirmDialog */}
       <ConfirmDialog
         isOpen={!!confirmDialog}
@@ -2863,6 +3536,413 @@ export const SprintMatrix = ({
         variant={confirmDialog?.variant || 'danger'}
         isLoading={confirmDialog?.isLoading || false}
       />
+
+      {/* View Employee Sprint Plan Modal */}
+      <Modal
+        isOpen={Boolean(viewEmployeeModalData)}
+        onClose={() => setViewEmployeeModalData(null)}
+        title={viewEmployeeModalData ? `${viewEmployeeModalData.employeeName} — Sprint Plan` : 'Employee Sprint Plan'}
+        subtitle={
+          viewEmployeeModalData?.sprintGroup
+            ? `${viewEmployeeModalData.sprintGroup.sprintName} • ${formatDateAndDay(viewEmployeeModalData.sprintGroup.sprintStartDate)} → ${formatDateAndDay(viewEmployeeModalData.sprintGroup.sprintClosingDate)}`
+            : ''
+        }
+        size="lg"
+      >
+        {viewEmployeeModalData && (() => {
+          const { employeeName, empTasks, sprintGroup: sg } = viewEmployeeModalData;
+          const firstT = empTasks[0] || {};
+          const dur = firstT.sprint || firstT.sprint_duration || sg?.sprintName || '2 Weeks';
+          const sStart = firstT.sprintStartDate || firstT.sprint_start_date || sg?.sprintStartDate;
+          const sEnd = firstT.sprintClosingDate || firstT.sprint_closing_date || sg?.sprintClosingDate || calculateClosingFriday(sStart, dur);
+          const cap = Number(firstT.totalHours) || getSprintCapacityHours(dur, sStart, sEnd);
+          const leaveHrs = Number(firstT.leaveHours) || (Array.isArray(firstT.leaveDates) ? firstT.leaveDates.length * 8 : 0);
+          const planHrs = Math.max(0, cap - leaveHrs);
+          const estHrs = empTasks.reduce((sum, t) => sum + (Number(t.estimatedHours || t.estimated_hours) || 0), 0);
+
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Capacity</span>
+                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{cap} hrs</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-center">
+                  <span className="text-[10px] font-bold uppercase text-rose-500 block">Leaves</span>
+                  <span className="text-sm font-extrabold text-rose-700 dark:text-rose-300">{leaveHrs} hrs</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900 text-center">
+                  <span className="text-[10px] font-bold uppercase text-primary-600 dark:text-cyan-400 block">Plan Hrs</span>
+                  <span className="text-sm font-extrabold text-primary-700 dark:text-cyan-300">{planHrs} hrs</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Est. Hrs</span>
+                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{estHrs} hrs</span>
+                </div>
+              </div>
+
+              {Array.isArray(firstT.leaveDates) && firstT.leaveDates.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="font-bold text-slate-500">Leave Dates:</span>
+                  {firstT.leaveDates.map((d) => (
+                    <span key={d} className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-800">
+                      {formatLeaveDateShort(d)}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase text-[10px] font-bold">
+                    <tr>
+                      <th className="py-2 px-3">Task Type</th>
+                      <th className="py-2 px-3">Description</th>
+                      <th className="py-2 px-3 text-center">Priority</th>
+                      <th className="py-2 px-3 text-center">Est. Hrs</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {empTasks.map((t, idx) => (
+                      <tr key={t.id || idx}>
+                        <td className="py-2 px-3 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {sanitizeTaskType(t.taskType || t.task_type, t.description || t.title || t.task_description)}
+                        </td>
+                        <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                          {t.description || t.title || t.task_description}
+                        </td>
+                        <td className="py-2 px-3 text-center">{normalizePriority(t.priority) || '-'}</td>
+                        <td className="py-2 px-3 text-center font-mono font-bold">
+                          {Number(t.estimatedHours || t.estimated_hours) || 0}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                {canEditDeleteSprint && sg && (!isSprintClosedGroup(sg.tasks?.[0] || sg) || isWithinOneDayAfterClosing(sg)) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={Edit2}
+                    onClick={() => {
+                      setViewEmployeeModalData(null);
+                      handleOpenEditPerson(employeeName, empTasks, sg);
+                    }}
+                  >
+                    Edit Tasks
+                  </Button>
+                )}
+                <Button type="button" variant="primary" size="sm" onClick={() => setViewEmployeeModalData(null)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* View Common Sprint Plan Modal */}
+      <Modal
+        isOpen={Boolean(viewSprintModalGroup)}
+        onClose={() => setViewSprintModalGroup(null)}
+        title={viewSprintModalGroup ? `${viewSprintModalGroup.sprintName} — Sprint Overview` : 'Sprint Overview'}
+        subtitle={
+          viewSprintModalGroup
+            ? `${viewSprintModalGroup.month ? `${viewSprintModalGroup.month} • ` : ''}${formatDateAndDay(viewSprintModalGroup.sprintStartDate)} → ${formatDateAndDay(viewSprintModalGroup.sprintClosingDate)}`
+            : ''
+        }
+        size="lg"
+      >
+        {viewSprintModalGroup && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Employees</span>
+                <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  {Object.keys(viewSprintModalGroup.employeesMap || {}).length}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block">Total Tasks</span>
+                <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  {(viewSprintModalGroup.tasks || []).length}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900 text-center">
+                <span className="text-[10px] font-bold uppercase text-primary-600 dark:text-cyan-400 block">Total Est. Hrs</span>
+                <span className="text-sm font-extrabold text-primary-700 dark:text-cyan-300">
+                  {(viewSprintModalGroup.tasks || []).reduce((s, t) => s + (Number(t.estimatedHours || t.estimated_hours) || 0), 0)} hrs
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase text-[10px] font-bold sticky top-0">
+                  <tr>
+                    <th className="py-2 px-3">Employee</th>
+                    <th className="py-2 px-3">Tasks</th>
+                    <th className="py-2 px-3 text-center">Leaves</th>
+                    <th className="py-2 px-3 text-center">Est. Hrs</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {Object.entries(viewSprintModalGroup.employeesMap || {}).map(([empName, eTasks]) => {
+                    const fT = eTasks[0] || {};
+                    const lHrs = Number(fT.leaveHours) || (Array.isArray(fT.leaveDates) ? fT.leaveDates.length * 8 : 0);
+                    const eHrs = eTasks.reduce((s, t) => s + (Number(t.estimatedHours || t.estimated_hours) || 0), 0);
+                    return (
+                      <tr key={empName}>
+                        <td className="py-2 px-3 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">{empName}</td>
+                        <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
+                          {eTasks.map((t) => t.description || t.title || t.task_description).filter(Boolean).join(', ')}
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono">{lHrs}h</td>
+                        <td className="py-2 px-3 text-center font-mono font-bold">{eHrs}h</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              {canEditDeleteSprint && (!isSprintClosedGroup(viewSprintModalGroup.tasks?.[0] || viewSprintModalGroup) || isWithinOneDayAfterClosing(viewSprintModalGroup)) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={Edit2}
+                  onClick={() => {
+                    const sg = viewSprintModalGroup;
+                    setViewSprintModalGroup(null);
+                    handleOpenEditSprint(sg);
+                  }}
+                >
+                  Edit Sprint
+                </Button>
+              )}
+              <Button type="button" variant="primary" size="sm" onClick={() => setViewSprintModalGroup(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Common Leave Modal for All Employees in Sprint */}
+      <Modal
+        isOpen={Boolean(commonLeaveModalGroup)}
+        onClose={() => {
+          if (!isApplyingCommonLeave) {
+            setCommonLeaveModalGroup(null);
+            setCommonLeaveSelectedDates([]);
+          }
+        }}
+        title="Common Leave (All Employees)"
+        subtitle={
+          commonLeaveModalGroup
+            ? `${commonLeaveModalGroup.sprintName} • ${Object.keys(commonLeaveModalGroup.employeesMap || {}).length} employee(s)`
+            : ''
+        }
+        size="lg"
+      >
+        {commonLeaveModalGroup && (() => {
+          const sStart = commonLeaveModalGroup.sprintStartDate;
+          const sEnd = commonLeaveModalGroup.sprintClosingDate || calculateClosingFriday(sStart, commonLeaveModalGroup.sprintName);
+          const workdays = sStart && sEnd ? getSprintWorkdaysList(sStart, sEnd) : [];
+          const weeks = [];
+          for (let i = 0; i < workdays.length; i += 5) {
+            weeks.push(workdays.slice(i, i + 5));
+          }
+
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/60">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Selected date(s) will be applied as leave for all employees in this sprint and their planning hours will adjust automatically.
+                </p>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-lg bg-amber-100/80 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-800 shrink-0 self-start sm:self-auto">
+                  {commonLeaveSelectedDates.length} day(s) ({commonLeaveSelectedDates.length * 8} hrs)
+                </span>
+              </div>
+
+              {weeks.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-4">
+                  No sprint workdays found for this sprint.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {weeks.map((weekDays, wIdx) => (
+                    <div key={`modal-common-week-${wIdx}`} className="space-y-1.5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                        Week {wIdx + 1} (Monday - Friday)
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {weekDays.map((dateStr) => {
+                          const isSelected = commonLeaveSelectedDates.includes(dateStr);
+                          const dObj = new Date(`${dateStr.slice(0, 10)}T00:00:00`);
+                          const dayName = !isNaN(dObj.getTime())
+                            ? dObj.toLocaleDateString('en-US', { weekday: 'short' })
+                            : 'DAY';
+                          const monthDay = !isNaN(dObj.getTime())
+                            ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', { month: 'short' })}`
+                            : dateStr;
+
+                          return (
+                            <button
+                              key={`modal-common-${dateStr}`}
+                              type="button"
+                              disabled={isApplyingCommonLeave}
+                              onClick={() => handleToggleCommonLeaveDateModal(dateStr)}
+                              className={`px-2.5 py-2 rounded-lg border text-center transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm font-bold'
+                                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+                              }`}
+                            >
+                              <span className="text-[10px] uppercase tracking-wider block opacity-80 font-bold">
+                                {dayName}
+                              </span>
+                              <span className="text-xs font-extrabold block mt-0.5">{monthDay}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(() => {
+                const initialCommon = commonLeaveModalGroup._initialCommonDates || [];
+                const addedDates = commonLeaveSelectedDates.filter((d) => !initialCommon.includes(d));
+                const removedDates = initialCommon.filter((d) => !commonLeaveSelectedDates.includes(d));
+
+                const overAllocatedEmployees = Object.entries(commonLeaveModalGroup.employeesMap || {})
+                  .map(([empName, empTasks]) => {
+                    const firstT = empTasks[0] || {};
+                    const dur = firstT.sprint || firstT.sprint_duration || commonLeaveModalGroup.sprintName || '2 Weeks';
+                    const cap = Number(firstT.totalHours) || getSprintCapacityHours(dur, sStart, sEnd);
+                    const existingLeaves = Array.isArray(firstT.leaveDates) ? firstT.leaveDates : [];
+                    const nextLeaves = Array.from(
+                      new Set([...existingLeaves.filter((d) => !removedDates.includes(d)), ...addedDates])
+                    );
+                    const newPlanHrs = Math.max(0, cap - nextLeaves.length * 8);
+                    const currentEstHrs = empTasks.reduce((sum, t) => {
+                      const k = String(t.rawId || t.id);
+                      return sum + (Number(commonLeaveTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours) || 0);
+                    }, 0);
+                    return { empName, empTasks, newPlanHrs, currentEstHrs };
+                  })
+                  .filter((item) => item.currentEstHrs > item.newPlanHrs);
+
+                if (overAllocatedEmployees.length === 0) return null;
+
+                return (
+                  <div className="space-y-2.5 p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                          Adjust Estimated Hours (Exceeds New Plan Hours)
+                        </h4>
+                        <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80">
+                          Some employees have tasks planned for more than their available planning hours after leave. Update hours below or click Auto-Adjust.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                      {overAllocatedEmployees.map(({ empName, empTasks, newPlanHrs, currentEstHrs }) => (
+                        <div
+                          key={`adjust-${empName}`}
+                          className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {empName}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                                Est: {currentEstHrs}h / Plan: {newPlanHrs}h
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAutoAdjustEmployeeHours(empTasks, newPlanHrs)}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary-600 hover:bg-primary-700 text-white transition-colors cursor-pointer"
+                            >
+                              Auto-Adjust to {newPlanHrs}h
+                            </button>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {empTasks.map((t) => {
+                              const k = String(t.rawId || t.id);
+                              const val = commonLeaveTaskHours[k] ?? t.estimatedHours ?? t.estimated_hours ?? 0;
+                              return (
+                                <div key={`adjust-task-${k}`} className="flex items-center justify-between gap-3 text-xs">
+                                  <span className="truncate text-slate-700 dark:text-slate-300 font-medium flex-1">
+                                    {t.description || t.title || t.task_description || 'Task'}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="any"
+                                      value={val}
+                                      onWheel={(e) => e.currentTarget.blur()}
+                                      onChange={(e) => {
+                                        const v = e.target.value;
+                                        setCommonLeaveTaskHours((prev) => ({ ...prev, [k]: v }));
+                                      }}
+                                      className="w-16 px-2 py-1 text-right font-mono text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-primary-500"
+                                    />
+                                    <span className="text-[11px] text-slate-400">hrs</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isApplyingCommonLeave}
+                  onClick={() => {
+                    setCommonLeaveModalGroup(null);
+                    setCommonLeaveSelectedDates([]);
+                    setCommonLeaveTaskHours({});
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  isLoading={isApplyingCommonLeave}
+                  onClick={handleApplyCommonLeaveToSprint}
+                >
+                  Apply to All Employees
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 };
