@@ -509,12 +509,12 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             </div>
           )}
           <Select
-            label="Department"
+            label="Role"
             name="department"
             value={formData.department}
             onChange={handleChange}
             options={[
-              { label: 'Select Department', value: '', disabled: true },
+              { label: 'Select Role', value: '', disabled: true },
               ...DEPARTMENTS,
             ]}
             required
@@ -522,11 +522,11 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
           {formData.department === 'Other' && (
             <Input
-              label="Other Department"
+              label="Other Role"
               name="otherDepartment"
               value={otherDepartment}
               onChange={(event) => setOtherDepartment(event.target.value)}
-              placeholder="Type department name"
+              placeholder="Type role name"
               required
             />
           )}
@@ -545,17 +545,6 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             value={formData.location}
             onChange={handleChange}
             placeholder="e.g. Theni"
-            required
-          />
-
-          <Input
-            label="Annual LPA"
-            name="salary"
-            type="number"
-            step="any"
-            value={formData.salary}
-            onChange={handleChange}
-            placeholder="e.g. 4.5"
             required
           />
 
