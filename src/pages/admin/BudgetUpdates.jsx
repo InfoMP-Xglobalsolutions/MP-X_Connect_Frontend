@@ -59,7 +59,7 @@ export const BudgetUpdates = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '—';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
+    return date.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',
       year: 'numeric', 
       month: 'short', 
       day: 'numeric',

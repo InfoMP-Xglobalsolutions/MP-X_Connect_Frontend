@@ -21,9 +21,25 @@ export const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [loadBackgroundVideo, setLoadBackgroundVideo] = useState(false);
   const videoRef = useRef(null);
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
+
+  useEffect(() => {
+    let idleId;
+    let timeoutId;
+    const loadVideo = () => setLoadBackgroundVideo(true);
+    if ('requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(loadVideo, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(loadVideo, 1800);
+    }
+    return () => {
+      if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, []);
 
   // Sync browser-autofilled credentials once after mount & on CSS autofill animation without continuous polling
   useEffect(() => {
@@ -121,12 +137,12 @@ export const Login = () => {
       {/* Ambient Background Video - Loads and plays immediately at normal speed */}
       <video
         ref={videoRef}
-        src={loginVideo}
-        autoPlay
+        src={loadBackgroundVideo ? loginVideo : undefined}
+        autoPlay={loadBackgroundVideo}
         muted
         loop
         playsInline
-        preload="auto"
+        preload="none"
         onLoadedData={() => {
           if (videoRef.current) {
             videoRef.current.playbackRate = 1;

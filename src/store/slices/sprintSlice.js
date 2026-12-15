@@ -38,7 +38,7 @@ const createSprint = (start, index, holidays) => {
   }
 
   const formatDate = (date, includeYear = false) => date.toLocaleDateString('en-US', {
-    month: 'short',
+ timeZone: 'Asia/Kolkata',    month: 'short',
     day: 'numeric',
     ...(includeYear ? { year: 'numeric' } : {}),
   });

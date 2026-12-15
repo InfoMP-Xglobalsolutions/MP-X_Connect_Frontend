@@ -174,15 +174,7 @@ export const Employees = () => {
         let allLeaves = [];
         try {
           const lData = await employeeService.getLeaves();
-          if (Array.isArray(lData)) allLeaves.push(...lData);
-        } catch (e) {}
-
-        try {
-          const savedLocal = localStorage.getItem('mpx_employee_leaves');
-          if (savedLocal) {
-            const parsed = JSON.parse(savedLocal);
-            if (Array.isArray(parsed)) allLeaves.push(...parsed);
-          }
+          if (Array.isArray(lData)) allLeaves = lData;
         } catch (e) {}
 
         let allTasks = [];
@@ -688,17 +680,6 @@ export const Employees = () => {
       try {
         await api.delete(`/api/employees/${deletingId}`);
         dispatch(deleteEmployee(deletingId));
-
-        // Clean up localStorage cached leaves
-        try {
-          const targetId = String(deletingId).trim().toLowerCase();
-          const saved = JSON.parse(localStorage.getItem('mpx_employee_leaves') || '[]');
-          const filtered = saved.filter((l) => {
-            const lId = String(l.employeeId || l.employee_id || '').trim().toLowerCase();
-            return lId !== targetId;
-          });
-          localStorage.setItem('mpx_employee_leaves', JSON.stringify(filtered));
-        } catch (e) {}
 
         // Notify other views (Attendance, Leave Management) to refresh
         window.dispatchEvent(new CustomEvent('mpx_attendance_updated'));

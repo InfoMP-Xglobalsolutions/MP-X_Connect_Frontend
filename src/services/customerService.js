@@ -1,9 +1,27 @@
 import api from './api';
 
+export const getCustomerStatusBadge = (status) => {
+  const key = String(status || 'active').toLowerCase().trim();
+  switch (key) {
+    case 'active':
+      return { variant: 'success', label: 'Active' };
+    case 'pending':
+      return { variant: 'warning', label: 'Pending' };
+    case 'on_hold':
+    case 'on hold':
+      return { variant: 'warning', label: 'On Hold' };
+    case 'inactive':
+      return { variant: 'neutral', label: 'Inactive' };
+    default:
+      return { variant: 'neutral', label: status || 'Unknown' };
+  }
+};
+
 export const normalizeCustomerFromBackend = (c) => {
   if (!c) return null;
   const rawId = c.id;
-  const idStr = rawId ? (String(rawId).startsWith('CUST-') ? rawId : `CUST-${rawId}`) : `CUST-${Date.now()}`;
+  const hasId = rawId !== undefined && rawId !== null && rawId !== '';
+  const idStr = hasId ? (String(rawId).startsWith('CUST-') ? rawId : `CUST-${rawId}`) : `CUST-${Date.now()}`;
 
   return {
     ...c,
@@ -14,7 +32,7 @@ export const normalizeCustomerFromBackend = (c) => {
     email: c.email || '',
     phone: c.phone || '',
     location: c.location || '',
-    industry: c.industry || 'Financial Technology',
+    industry: c.industry || '',
     plan: c.plan || 'Enterprise Tier',
     mrr: Number(c.mrr) || 0,
     spent: Number(c.spent) || 0,

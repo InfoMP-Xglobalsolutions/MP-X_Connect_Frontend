@@ -4,7 +4,6 @@ import {
   BarChart3,
   CalendarCheck,
   Lightbulb,
-  ShieldCheck,
   Target,
   TrendingUp,
   TrendingDown,
@@ -15,27 +14,18 @@ import {
   ChevronDown,
   X,
   Search,
-  Download,
-  CheckCircle2,
   FileText,
   Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import BarChart from '../charts/BarChart';
 import PerformanceChart from './PerformanceChart';
 import Avatar from '../common/Avatar';
-import Badge from '../common/Badge';
 import { performanceService } from '../../services/performanceService';
 import { exportPerformancePDF } from '../../utils/exportPerformancePDF';
 
 export const PerformanceCommandCenter = ({
   employees = [],
-  attendance = [],
-  leaves = [],
-  projects = [],
-  tasks = [],
-  holidays = [],
-  loading = false,
-  currentUser,
   timeframe = 'Quarterly',
   setTimeframe,
   selectedEmployeeIds = [],
@@ -51,19 +41,13 @@ export const PerformanceCommandCenter = ({
   React.useEffect(() => {
     const handleClickOutside = (event) => {
       if (showEmployeeSelector && !event.target.closest('.employee-selector-dropdown')) {
+        setEmployeeSearchQuery('');
         setShowEmployeeSelector(false);
       }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showEmployeeSelector]);
-
-  // Reset search query when dropdown closes
-  React.useEffect(() => {
-    if (!showEmployeeSelector) {
-      setEmployeeSearchQuery('');
-    }
   }, [showEmployeeSelector]);
 
   const isSuperAdminRow = (item) => {
@@ -104,27 +88,36 @@ export const PerformanceCommandCenter = ({
     .map((selectedId) =>
       employees.find(
         (employee) =>
-          employee.id === selectedId ||
-          employee.empId === selectedId ||
-          employee.employee_id === selectedId
+          [employee.id, employee.empId, employee.employee_id].some(
+            (id) => String(id || '').trim().toLowerCase() === String(selectedId).trim().toLowerCase()
+          )
       )
     )
     .filter(Boolean);
 
   const [backendAnalytics, setBackendAnalytics] = React.useState(null);
-  const [isLoadingAnalytics, setIsLoadingAnalytics] = React.useState(false);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = React.useState(true);
+  const [analyticsError, setAnalyticsError] = React.useState('');
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = React.useState(0);
 
   React.useEffect(() => {
     let isMounted = true;
     const fetchAnalytics = async () => {
       try {
         setIsLoadingAnalytics(true);
+        setAnalyticsError('');
         const data = await performanceService.getAnalytics(timeframe);
-        if (isMounted && data) {
+        if (isMounted && data && Array.isArray(data.scoreRows)) {
           setBackendAnalytics(data);
+        } else if (isMounted) {
+          setBackendAnalytics(null);
+          setAnalyticsError('Performance data response was incomplete. Please refresh and try again.');
         }
       } catch (err) {
-        console.warn('Failed to load performance analytics from server:', err);
+        if (isMounted) {
+          setBackendAnalytics(null);
+          setAnalyticsError(err?.message || 'Could not load performance analytics. Please retry.');
+        }
       } finally {
         if (isMounted) setIsLoadingAnalytics(false);
       }
@@ -133,7 +126,7 @@ export const PerformanceCommandCenter = ({
     return () => {
       isMounted = false;
     };
-  }, [timeframe]);
+  }, [timeframe, analyticsRefreshKey]);
 
   // Read pre-computed analytics from backend (Zero client-side math loop load)
   const metrics = React.useMemo(() => {
@@ -141,25 +134,55 @@ export const PerformanceCommandCenter = ({
       return backendAnalytics;
     }
     if (backendAnalytics && comparisonMode === 'selected' && selectedEmployeeIds.length > 0) {
+      const selectedIdSet = new Set(selectedEmployeeIds.map((id) => String(id).trim().toLowerCase()));
       const selectedScores = (backendAnalytics.scoreRows || []).filter((r) =>
-        selectedEmployeeIds.includes(r.id) || selectedEmployeeIds.includes(r.employee_id)
+        selectedIdSet.has(String(r.id || '').trim().toLowerCase()) || selectedIdSet.has(String(r.employee_id || '').trim().toLowerCase())
       );
-      const count = selectedScores.length || 1;
-      const sumAtt = selectedScores.reduce((acc, r) => acc + (Number(r.attendance) || 0), 0);
-      const sumProj = selectedScores.reduce((acc, r) => acc + (Number(r.projects) || 0), 0);
-      const sumSprint = selectedScores.reduce((acc, r) => acc + (Number(r.sprint) || 0), 0);
-      const workforceAttendance = Math.round((sumAtt / count) * 10) / 10;
-      const workforceProjects = Math.round((sumProj / count) * 10) / 10;
-      const workforceSprint = Math.round((sumSprint / count) * 10) / 10;
-      const workforceOverall = Math.round(((workforceAttendance + workforceSprint) / 2) * 10) / 10;
+      const previousSelectedScores = (backendAnalytics.previousScoreRows || []).filter((r) =>
+        selectedIdSet.has(String(r.id || '').trim().toLowerCase()) || selectedIdSet.has(String(r.employee_id || '').trim().toLowerCase())
+      );
+      const mean = (rows, key) => rows.length
+        ? Math.round(rows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0) / rows.length * 10) / 10
+        : 0;
+      const attendanceRows = selectedScores.filter((r) => r.hasAttendanceActivity);
+      const projectRows = selectedScores.filter((r) => r.hasProjectActivity);
+      const sprintRows = selectedScores.filter((r) => r.hasSprintActivity);
+      const overallRows = selectedScores.filter((r) => r.hasAttendanceActivity || r.hasSprintActivity);
+      const previousAttendanceRows = previousSelectedScores.filter((r) => r.hasAttendanceActivity);
+      const workforceAttendance = mean(attendanceRows, 'attendance');
+      const workforceProjects = mean(projectRows, 'projects');
+      const workforceSprint = mean(sprintRows, 'sprint');
+      const workforceOverall = mean(overallRows, 'overall');
+      const priorAttendance = previousAttendanceRows.length
+        ? mean(previousAttendanceRows, 'attendance')
+        : null;
+      const attendanceDelta = priorAttendance === null
+        ? { text: 'No comparable historical data', positive: true, delta: null }
+        : (() => {
+            const delta = Math.round((workforceAttendance - priorAttendance) * 10) / 10;
+            return { text: `${delta > 0 ? '+' : ''}${delta.toFixed(1)}% vs last ${timeframe.toLowerCase()}`, positive: delta >= 0, delta };
+          })();
       return {
         ...backendAnalytics,
         workforceAttendance,
         workforceProjects,
         workforceSprint,
         workforceOverall,
+        deltas: {
+          ...backendAnalytics.deltas,
+          attendance: attendanceDelta,
+          overall: { text: 'Historical snapshot data unavailable', positive: true, delta: null },
+        },
         scoreRows: selectedScores,
         rankingRows: [...selectedScores].sort((a, b) => b.overall - a.overall),
+        departmentData: Object.values(selectedScores.reduce((map, row) => {
+          if (!row.hasAttendanceActivity && !row.hasSprintActivity) return map;
+          const dept = row.department || 'General';
+          map[dept] ||= { name: dept, total: 0, count: 0 };
+          map[dept].total += Number(row.overall) || 0;
+          map[dept].count += 1;
+          return map;
+        }, {})).map((item) => ({ name: item.name, score: Math.round(item.total / item.count) })),
       };
     }
     return backendAnalytics || {
@@ -177,7 +200,7 @@ export const PerformanceCommandCenter = ({
       rankingRows: [],
       departmentData: [],
     };
-  }, [backendAnalytics, comparisonMode, selectedEmployeeIds]);
+  }, [backendAnalytics, comparisonMode, selectedEmployeeIds, timeframe]);
 
   const {
     workforceAttendance = 0,
@@ -217,11 +240,20 @@ export const PerformanceCommandCenter = ({
       value: workforceSprint,
       delta: deltas.sprint,
     },
+    {
+      key: 'projects',
+      label: 'Project Completion',
+      color: '#0ea5e9',
+      icon: BarChart3,
+      card: 'bg-sky-500/10 border-sky-500/20 text-sky-600',
+      value: workforceProjects,
+      delta: deltas.projects,
+    },
   ];
 
-  const topScore = rankingRows.reduce((max, r) => Math.max(max, Number(r.overall || 0)), 0);
-  const topPerformers = topScore > 0 ? rankingRows.filter((r) => Number(r.overall || 0) === topScore) : [];
-  const topPerformer = topPerformers[0] || null;
+  const eligibleRankingRows = rankingRows.filter((row) => row.hasAttendanceActivity || row.hasSprintActivity);
+  const topScore = eligibleRankingRows.reduce((max, r) => Math.max(max, Number(r.overall || 0)), 0);
+  const topPerformers = topScore > 0 ? eligibleRankingRows.filter((r) => Number(r.overall || 0) === topScore) : [];
   const [isExportingPDF, setIsExportingPDF] = React.useState(false);
 
   // Download functionality - Generates letter pad formatted PDF with charts & scorecard
@@ -260,6 +292,9 @@ export const PerformanceCommandCenter = ({
         ? baseRows.filter(isMatch)
         : baseRows;
 
+      if (type === 'selected' && selectedEmployees.length > 0 && dataToExport.length === 0) {
+        throw new Error('No performance records matched the selected employees. Refresh the data and try again.');
+      }
       if (!dataToExport || dataToExport.length === 0) {
         dataToExport = baseRows;
       }
@@ -268,6 +303,9 @@ export const PerformanceCommandCenter = ({
         ? rankingRows.filter(isMatch)
         : [...dataToExport].sort((a, b) => (b.overall || 0) - (a.overall || 0));
 
+      if (type === 'selected' && selectedEmployees.length > 0 && rankedDataToExport.length === 0) {
+        throw new Error('No ranked performance records matched the selected employees.');
+      }
       if (!rankedDataToExport || rankedDataToExport.length === 0) {
         rankedDataToExport = dataToExport;
       }
@@ -367,7 +405,10 @@ export const PerformanceCommandCenter = ({
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative employee-selector-dropdown">
                 <button
-                  onClick={() => setShowEmployeeSelector(!showEmployeeSelector)}
+                  onClick={() => {
+                    if (showEmployeeSelector) setEmployeeSearchQuery('');
+                    setShowEmployeeSelector(!showEmployeeSelector);
+                  }}
                   className="flex items-center gap-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-primary-300 transition-colors"
                 >
                   <Users className="w-3.5 h-3.5 text-primary-500" />
@@ -382,6 +423,7 @@ export const PerformanceCommandCenter = ({
                         onClick={() => {
                           setComparisonMode('all');
                           setSelectedEmployeeIds([]);
+                          setEmployeeSearchQuery('');
                           setShowEmployeeSelector(false);
                         }}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
@@ -552,6 +594,40 @@ export const PerformanceCommandCenter = ({
         </div>
       </div>
 
+      {(isLoadingAnalytics || analyticsError || (backendAnalytics && (scoreRows.length === 0 || !scoreRows.some((row) => row.hasActivity)))) ? (
+        <div className="min-h-[55vh] flex items-center justify-center px-4 py-8">
+          <div
+            role={analyticsError ? 'alert' : 'status'}
+            className={`w-full max-w-lg rounded-2xl border bg-white p-7 text-center shadow-xl dark:bg-slate-900 ${analyticsError ? 'border-rose-200 dark:border-rose-900' : 'border-slate-200 dark:border-slate-800'}`}
+          >
+            <div className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${analyticsError ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-primary-50 text-primary-600 dark:bg-primary-950/50 dark:text-primary-300'}`}>
+              {isLoadingAnalytics ? <Loader2 className="h-6 w-6 animate-spin" /> : analyticsError ? <AlertCircle className="h-6 w-6" /> : <Users className="h-6 w-6" />}
+            </div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {isLoadingAnalytics ? 'Loading performance data' : analyticsError ? 'Performance data unavailable' : 'No performance activity yet'}
+            </h2>
+            <p className={`mt-2 text-sm ${analyticsError ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}>
+              {isLoadingAnalytics
+                ? 'Please wait while the latest workforce metrics load.'
+                : analyticsError
+                  ? analyticsError
+                  : comparisonMode === 'selected' && selectedEmployees.length === 0
+                    ? 'Select at least one employee to view the comparison.'
+                    : 'No employee performance data is available for this period.'}
+            </p>
+            {analyticsError && (
+              <button
+                type="button"
+                onClick={() => setAnalyticsRefreshKey((key) => key + 1)}
+                className="mt-5 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700"
+              >
+                Retry loading
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Top Banner: Overall Workforce Performance */}
       <section className="rounded-2xl border border-primary-200/60 dark:border-primary-900/50 bg-gradient-to-r from-primary-50 via-indigo-50 to-fuchsia-50 dark:from-primary-950/30 dark:via-indigo-950/30 dark:to-fuchsia-950/30 p-5 sm:p-6 overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -569,12 +645,10 @@ export const PerformanceCommandCenter = ({
                 <span className="text-4xl font-black text-slate-900 dark:text-slate-100">{workforceOverall}</span>
                 <span className="text-sm font-bold text-slate-400">/ 100</span>
               </div>
-              <p className={`mt-1 text-xs font-bold ${deltas.overall.positive ? 'text-emerald-600' : 'text-rose-500'}`}>
-                {deltas.overall.positive ? (
-                  <TrendingUp className="inline h-3.5 w-3.5 mr-1" />
-                ) : (
-                  <TrendingDown className="inline h-3.5 w-3.5 mr-1" />
-                )}
+              <p className={`mt-1 text-xs font-bold ${deltas.overall.delta === null ? 'text-slate-500' : deltas.overall.positive ? 'text-emerald-600' : 'text-rose-500'}`}>
+                {deltas.overall.delta !== null && (deltas.overall.positive
+                  ? <TrendingUp className="inline h-3.5 w-3.5 mr-1" />
+                  : <TrendingDown className="inline h-3.5 w-3.5 mr-1" />)}
                 {deltas.overall.text}
               </p>
             </div>
@@ -589,7 +663,7 @@ export const PerformanceCommandCenter = ({
                 : 'Workforce performance is actively tracked across active pillars.'}
             </p>
             <p className="mt-2">
-              Calculated dynamically from attendance check-ins, approved leaves, sprint task statuses, and actual vs estimated completion hours.
+              Attendance excludes approved leave and public holidays. Overall score averages attendance with sprint performance when sprint tasks are assigned; project completion is tracked separately.
             </p>
           </div>
 
@@ -610,12 +684,19 @@ export const PerformanceCommandCenter = ({
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
               <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, workforceSprint)}%` }} />
             </div>
+            <div className="flex items-center justify-between text-xs mt-1">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Project Completion</span>
+              <span className="font-extrabold text-sky-600">{workforceProjects}%</span>
+            </div>
+            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+              <div className="bg-sky-500 h-1.5 rounded-full" style={{ width: `${Math.min(100, workforceProjects)}%` }} />
+            </div>
           </div>
         </div>
       </section>
 
       {/* 2 Metric Cards: Leave & Attendance, Sprint Plan Velocity */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {METRICS.map((metric) => {
           const Icon = metric.icon;
           const value = metric.value;
@@ -675,6 +756,7 @@ export const PerformanceCommandCenter = ({
                 <th className="pb-3 pl-2">Employee</th>
                 <th className="pb-3 text-center">Leave & Attendance</th>
                 <th className="pb-3 text-center">Sprint Velocity</th>
+                <th className="pb-3 text-center">Project Completion</th>
                 <th className="pb-3 pr-2 text-center">Overall Score</th>
               </tr>
             </thead>
@@ -708,17 +790,22 @@ export const PerformanceCommandCenter = ({
                     </td>
                     <td className="py-3 text-center">
                       <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                        {row.attendance}%
+                        {row.hasAttendanceActivity ? `${row.attendance}%` : '—'}
                       </span>
                     </td>
                     <td className="py-3 text-center">
                       <span className="text-amber-600 dark:text-amber-400 font-bold text-xs">
-                        {row.sprint}%
+                        {row.hasSprintActivity ? `${row.sprint}%` : '—'}
+                      </span>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className="text-sky-600 dark:text-sky-400 font-bold text-xs">
+                        {row.hasProjectActivity ? `${row.projects}%` : '—'}
                       </span>
                     </td>
                     <td className="py-3 pr-2 text-center">
                       <span className="text-sm font-black text-slate-900 dark:text-slate-100">
-                        {row.overall}
+                        {row.hasAttendanceActivity || row.hasSprintActivity ? row.overall : '—'}
                       </span>
                       <span className="text-[10px] text-slate-400 font-normal"> / 100</span>
                     </td>
@@ -787,6 +874,8 @@ export const PerformanceCommandCenter = ({
           bars={[{ key: 'score', color: '#6366f1', name: 'Average score' }]}
         />
       </section>
+      </>
+      )}
     </div>
   );
 };

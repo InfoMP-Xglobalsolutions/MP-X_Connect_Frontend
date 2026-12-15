@@ -14,10 +14,25 @@ import { usePagination } from '../../hooks/usePagination';
 import api from '../../services/api';
 import { setLeaves, addLeaveRequest, updateLeaveStatus } from '../../store/slices/employeeSlice';
 
+const getKolkataYearMonth = () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit',
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}`;
+};
+
+const leaveOverlapsMonth = (leave, yearMonth) => {
+  if (!yearMonth || yearMonth === 'all') return true;
+  const start = `${yearMonth}-01`;
+  const month = Number(yearMonth.slice(5, 7));
+  const year = Number(yearMonth.slice(0, 4));
+  const end = `${yearMonth}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
+  return Boolean(leave.startDate && leave.endDate && leave.startDate <= end && leave.endDate >= start);
+};
+
 export const LeaveManagement = () => {
   const dispatch = useDispatch();
   const leaves = useSelector((state) => state.employees.leaves);
-  const reduxEmployees = useSelector((state) => state.employees.employees);
   const user = useSelector((state) => state.auth.user);
   const userRole = (user?.role || '').toUpperCase();
   const userJobRole = (user?.job_role || user?.title || '').toUpperCase();
@@ -56,13 +71,13 @@ export const LeaveManagement = () => {
     const r = (s.role || '').toUpperCase();
     return r.includes('MANAGER') || r.includes('MGR');
   });
-  const displayManagers = managersOnly.length > 0 ? managersOnly : staffList;
+  const displayManagers = managersOnly;
 
   const tlsOnly = staffList.filter((s) => {
     const r = (s.role || '').toUpperCase();
     return r.includes('TL') || r.includes('LEAD') || r.includes('TEAM LEAD');
   });
-  const displayTLs = tlsOnly.length > 0 ? tlsOnly : staffList;
+  const displayTLs = tlsOnly;
 
   const currentStaff = staffList.find(
     (s) =>
@@ -202,6 +217,8 @@ export const LeaveManagement = () => {
   const [rejectionError, setRejectionError] = useState('');
   const [submissionSuccess, setSubmissionSuccess] = useState(null);
   const [formError, setFormError] = useState('');
+  const [pageError, setPageError] = useState('');
+  const [statusUpdatingId, setStatusUpdatingId] = useState(null);
 
   // Auto-dismiss in-page success popup after 6 seconds
   useEffect(() => {
@@ -276,21 +293,30 @@ export const LeaveManagement = () => {
   const leaveBalances = useMemo(() => {
     if (backendBalances) return backendBalances;
 
-    const approvedLeaves = myLeaves.filter(
-      (l) => (l.status || '').toLowerCase() === 'approved'
+    const currentYear = Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date()));
+    const daysInYear = (leave) => {
+      if (!leave.startDate || !leave.endDate) return 0;
+      const start = leave.startDate > `${currentYear}-01-01` ? leave.startDate : `${currentYear}-01-01`;
+      const end = leave.endDate < `${currentYear}-12-31` ? leave.endDate : `${currentYear}-12-31`;
+      if (end < start) return 0;
+      return Math.floor((new Date(`${end}T00:00:00Z`) - new Date(`${start}T00:00:00Z`)) / 86400000) + 1;
+    };
+
+    const reservedLeaves = myLeaves.filter(
+      (l) => ['approved', 'pending'].includes((l.status || '').toLowerCase())
     );
 
-    const usedCasual = approvedLeaves
+    const usedCasual = reservedLeaves
       .filter((l) => (l.type || '').toLowerCase().includes('casual'))
-      .reduce((sum, l) => sum + (Number(l.days) || 1), 0);
+      .reduce((sum, l) => sum + daysInYear(l), 0);
 
-    const usedEarned = approvedLeaves
+    const usedEarned = reservedLeaves
       .filter((l) => (l.type || '').toLowerCase().includes('earned'))
-      .reduce((sum, l) => sum + (Number(l.days) || 1), 0);
+      .reduce((sum, l) => sum + daysInYear(l), 0);
 
-    const usedSick = approvedLeaves
+    const usedSick = reservedLeaves
       .filter((l) => (l.type || '').toLowerCase().includes('sick'))
-      .reduce((sum, l) => sum + (Number(l.days) || 1), 0);
+      .reduce((sum, l) => sum + daysInYear(l), 0);
 
     return {
       casual: Math.max(0, TOTAL_LEAVE_ALLOWANCES.casual - usedCasual),
@@ -323,51 +349,32 @@ export const LeaveManagement = () => {
   }, [user]);
 
   const loadLeaves = async () => {
+    setPageError('');
+    dispatch(setLeaves([]));
     try {
       setLoading(true);
-
-      // Sync with backend API as source of truth
-      try {
-        const data = await api.get('/api/employees/leave/');
-        if (Array.isArray(data)) {
-          const apiLeaves = data.map((item) => ({
-            id: item.id,
-            employeeId: item.employee_id || item.employeeId || 'MPX-EMP-001',
-            employeeName: item.employee_name || item.employeeName || 'Staff Member',
-            employeeEmail: item.employee_email || item.employeeEmail || '',
-            managerEmail: item.manager_email || item.managerEmail || '',
-            tlEmail: item.tl_email || item.tlEmail || '',
-            superAdminEmail: item.super_admin_email || item.superAdminEmail || '',
-            type: item.leave_type || item.type || 'Annual Leave',
-            startDate: item.start_date || item.startDate || '',
-            endDate: item.end_date || item.endDate || '',
-            days: item.duration || item.days || 1,
-            reason: item.reason || '',
-            status: (item.status || 'Pending').toLowerCase(),
-          }));
-
-          dispatch(setLeaves(apiLeaves));
-          try {
-            localStorage.setItem('mpx_employee_leaves', JSON.stringify(apiLeaves));
-          } catch (e) { }
-          return;
-        }
-      } catch (apiErr) {
-        console.warn('Backend API leave fetch error, using local storage fallback:', apiErr);
-      }
-
-      // Offline fallback only when API call fails
-      try {
-        const savedLocal = localStorage.getItem('mpx_employee_leaves');
-        if (savedLocal) {
-          const parsed = JSON.parse(savedLocal);
-          if (Array.isArray(parsed)) {
-            dispatch(setLeaves(parsed));
-          }
-        }
-      } catch (err) {
-        console.warn('LocalStorage load error:', err);
-      }
+      const data = await api.get('/api/employees/leave/');
+      if (!Array.isArray(data)) throw new Error('The server returned an invalid leave request list.');
+      const apiLeaves = data.map((item) => ({
+        id: item.id,
+        employeeId: item.employee_id || item.employeeId || '',
+        employeeName: item.employee_name || item.employeeName || 'Staff Member',
+        employeeEmail: item.employee_email || item.employeeEmail || '',
+        managerEmail: item.manager_email || item.managerEmail || '',
+        tlEmail: item.tl_email || item.tlEmail || '',
+        superAdminEmail: item.super_admin_email || item.superAdminEmail || '',
+        type: item.leave_type || item.type || 'Leave',
+        startDate: item.start_date || item.startDate || '',
+        endDate: item.end_date || item.endDate || '',
+        days: item.duration || item.days || 1,
+        reason: item.reason || '',
+        rejectionReason: item.rejection_reason || item.rejectionReason || '',
+        status: (item.status || 'Pending').toLowerCase(),
+      }));
+      dispatch(setLeaves(apiLeaves));
+    } catch (apiErr) {
+      setPageError(apiErr?.message || 'Could not load leave requests. Please retry.');
+      dispatch(setLeaves([]));
     } finally {
       setLoading(false);
     }
@@ -377,10 +384,6 @@ export const LeaveManagement = () => {
     loadLeaves();
     const handleUpdate = () => loadLeaves();
     window.addEventListener('mpx_leaves_updated', handleUpdate);
-    // Clean up any legacy shared balance key that caused cross-employee balance contamination
-    try {
-      localStorage.removeItem('mpx_leave_balances');
-    } catch (e) { }
     return () => {
       window.removeEventListener('mpx_leaves_updated', handleUpdate);
     };
@@ -455,8 +458,11 @@ export const LeaveManagement = () => {
     // Check if user has sufficient leave balance (for leave types tracked with quotas)
     const leaveTypeKey = formData.type.toLowerCase().replace(' leave', '').trim();
     const currentBalance = leaveBalances[leaveTypeKey];
-    
-    if (currentBalance !== undefined && currentBalance < duration) {
+    const currentYear = Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date()));
+    const requestedYear = Number(formData.startDate.slice(0, 4));
+
+    if (requestedYear === currentYear && formData.startDate.slice(0, 4) === formData.endDate.slice(0, 4)
+      && currentBalance !== undefined && currentBalance < duration) {
       setFormError(`Insufficient ${formData.type} balance. You have ${currentBalance} day(s) remaining but requested ${duration} day(s).`);
       return;
     }
@@ -498,44 +504,31 @@ export const LeaveManagement = () => {
     setIsSubmitting(true);
 
     try {
-      try {
-        const response = await api.post('/api/employees/leave/', newLeavePayload);
-        const createdLeave = response?.leave_request;
-        if (createdLeave) {
-          newLeaveObj.id = createdLeave.id;
-          newLeaveObj.status = (createdLeave.status || 'pending').toLowerCase();
-        }
-      } catch (error) {
-        console.warn('API leave creation warning, saving locally:', error);
-      }
-
-      dispatch(addLeaveRequest(newLeaveObj));
-
-      // Save updated list to localStorage
-      try {
-        const currentLocal = JSON.parse(localStorage.getItem('mpx_employee_leaves') || '[]');
-        const updatedLocal = [newLeaveObj, ...currentLocal.filter((l) => l.id !== newLeaveObj.id)];
-        localStorage.setItem('mpx_employee_leaves', JSON.stringify(updatedLocal));
-        window.dispatchEvent(new Event('mpx_leaves_updated'));
-      } catch (err) {
-        console.warn('LocalStorage save error:', err);
-      }
-
-      // Automatically trigger mailto link so user can send email to Manager, Super Admin, & TL
-      try {
-        handleEmailAdmin(newLeaveObj);
-      } catch (mailErr) {
-        console.warn('Mailto error:', mailErr);
-      }
+      const response = await api.post('/api/employees/leave/', newLeavePayload);
+      const createdLeave = response?.leave_request;
+      if (!createdLeave?.id) throw new Error('The server did not confirm that the leave request was saved.');
+      const savedLeave = {
+        ...newLeaveObj,
+        id: createdLeave.id,
+        employeeId: createdLeave.employee_id || newLeaveObj.employeeId,
+        employeeName: createdLeave.employee_name || newLeaveObj.employeeName,
+        employeeEmail: createdLeave.employee_email || newLeaveObj.employeeEmail,
+        managerEmail: createdLeave.manager_email || '',
+        tlEmail: createdLeave.tl_email || '',
+        superAdminEmail: createdLeave.super_admin_email || '',
+        status: (createdLeave.status || 'Pending').toLowerCase(),
+      };
+      dispatch(addLeaveRequest(savedLeave));
+      window.dispatchEvent(new Event('mpx_leaves_updated'));
 
       const submittedLeaveData = {
-        employeeName: formData.employeeName || defaultStaffName,
-        employeeId: formData.employeeId || defaultStaffId,
-        type: formData.type,
-        startDate: formData.startDate,
-        endDate: formData.endDate,
-        days: duration,
-        reason: formData.reason,
+        employeeName: savedLeave.employeeName,
+        employeeId: savedLeave.employeeId,
+        type: savedLeave.type,
+        startDate: savedLeave.startDate,
+        endDate: savedLeave.endDate,
+        days: savedLeave.days,
+        reason: savedLeave.reason,
       };
 
       setFormData({
@@ -561,229 +554,37 @@ export const LeaveManagement = () => {
     }
   };
 
-  // Robustly resolve applicant employee email from multiple sources
-  const resolveApplicantEmail = (leaveRequest) => {
-    if (!leaveRequest) return '';
-
-    // Direct email on leave object if valid and not a placeholder/admin
-    const direct = (leaveRequest.employeeEmail || leaveRequest.employee_email || leaveRequest.email || '').trim();
-    if (direct && direct.includes('@') && !direct.toLowerCase().includes('admin@')) {
-      return direct;
-    }
-
-    const reqName = (leaveRequest.employeeName || leaveRequest.employee_name || '').trim().toLowerCase();
-    const reqId = (leaveRequest.employeeId || leaveRequest.employee_id || '').trim().toLowerCase();
-
-    // Pool all known employees from API staffList + Redux employees state
-    const allKnown = [
-      ...staffList,
-      ...(reduxEmployees || []).map((e) => ({
-        id: e.employee_id || e.empId || e.id,
-        name: e.full_name || e.name,
-        email: e.corporate_email || e.personal_email || e.email,
-        role: e.job_role || e.role,
-      })),
-    ].filter((e) => e && e.email && typeof e.email === 'string' && e.email.includes('@'));
-
-    // 1. Match by employee ID
-    if (reqId) {
-      const match = allKnown.find(
-        (s) => s.id && s.id.toString().trim().toLowerCase() === reqId
-      );
-      if (match?.email) return match.email.trim();
-    }
-
-    // 2. Match by exact employee Name
-    if (reqName) {
-      const match = allKnown.find(
-        (s) => s.name && s.name.toString().trim().toLowerCase() === reqName
-      );
-      if (match?.email) return match.email.trim();
-
-      // 3. Match by partial employee Name (e.g. 'vignesh' in 'vigneshwaran' or 'vignesh' in 'vignesh b')
-      const partialMatch = allKnown.find((s) => {
-        if (!s.name) return false;
-        const sName = s.name.toString().trim().toLowerCase();
-        return sName.includes(reqName) || reqName.includes(sName);
-      });
-      if (partialMatch?.email) return partialMatch.email.trim();
-
-      // 4. Match employee name within their email address (e.g. 'vignesh' in 'vigneshwaran.b@...')
-      const emailMatch = allKnown.find(
-        (s) => s.email && s.email.toLowerCase().includes(reqName)
-      );
-      if (emailMatch?.email) return emailMatch.email.trim();
-
-      // 5. Look in other leave records for an existing valid email for this employee
-      const matchInLeaves = leaves.find((l) => {
-        const lName = (l.employeeName || l.employee_name || '').trim().toLowerCase();
-        const lId = (l.employeeId || l.employee_id || '').trim().toLowerCase();
-        const lEmail = (l.employeeEmail || l.employee_email || l.email || '').trim();
-        return (
-          lEmail &&
-          lEmail.includes('@') &&
-          !lEmail.toLowerCase().includes('admin@') &&
-          ((reqId && lId === reqId) || (reqName && (lName === reqName || lName.includes(reqName) || reqName.includes(lName))))
-        );
-      });
-      if (matchInLeaves) {
-        const found = (matchInLeaves.employeeEmail || matchInLeaves.employee_email || matchInLeaves.email || '').trim();
-        if (found) return found;
-      }
-    }
-
-    // Direct fallback if it existed
-    if (direct && direct.includes('@')) {
-      return direct;
-    }
-
-    return '';
-  };
-
-  const sendReturnEmailToEmployee = (leaveRequest, status, rejectionReasonText = '') => {
-    if (!leaveRequest) return;
-
-    // 1. Resolve employee email (the applicant who applied for leave)
-    let targetEmail = resolveApplicantEmail(leaveRequest);
-
-    // 2. Resolve Admin email
-    const adminEmail = leaveRequest.superAdminEmail || import.meta.env.VITE_ADMIN_EMAIL || 'admin@mp-xglobal.com';
-
-    // 3. For Manager/TL/HR: return notification goes to the applicant and Admin!
-    // For regular employees: can also include their manager and TL if configured.
-    const isDirectToAdmin = isLeaveDirectToAdmin(leaveRequest);
-    const isApproved = status.toLowerCase() === 'approved';
-    const isAdminApproval = (isSuperAdmin || userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') && isApproved;
-
-    // Stakeholders list for CC (Manager, TL, Admin)
-    const ccList = [];
-
-    // Exclude admin email when admin approves the request
-    if (!isAdminApproval && adminEmail) {
-      ccList.push(adminEmail);
-    }
-
-    if (!isDirectToAdmin) {
-      let managerEmail = leaveRequest.managerEmail;
-      if (!managerEmail && displayManagers.length > 0) {
-        managerEmail = displayManagers[0].email;
-      }
-      let tlEmail = leaveRequest.tlEmail;
-      if (!tlEmail && displayTLs.length > 0) {
-        tlEmail = displayTLs[0].email;
-      }
-      if (managerEmail) ccList.push(managerEmail);
-      if (tlEmail) ccList.push(tlEmail);
-    }
-
-    const currentEmail = (user?.email || '').trim().toLowerCase();
-    const adminEmailLower = (adminEmail || '').trim().toLowerCase();
-    const targetEmailLower = (targetEmail || '').trim().toLowerCase();
-
-    // Clean and deduplicate CC emails (exclude applicant, sender, and admin if admin approved)
-    const uniqueCcEmails = [...new Set(
-      ccList
-        .filter((e) => e && typeof e === 'string' && e.trim().length > 0)
-        .map((e) => e.trim())
-        .filter((e) => {
-          const lower = e.toLowerCase();
-          // Never include the applicant in CC (they are exclusively in To:)
-          if (targetEmailLower && lower === targetEmailLower) return false;
-          // Never include the current approver's own email (they are the sender)
-          if (currentEmail && lower === currentEmail) return false;
-          // If admin approved, do not add admin email to recipients
-          if (isAdminApproval && (lower === adminEmailLower || lower.startsWith('admin@'))) return false;
-          return true;
-        })
-    )];
-
-    // The applicant who applied for leave MUST be in "To:"
-    // If targetEmail is still empty, fallback to first available stakeholder so To: is never blank
-    const toRecipient = targetEmail || (uniqueCcEmails.length > 0 ? uniqueCcEmails[0] : adminEmail);
-    const finalCcEmails = uniqueCcEmails.filter((e) => e.toLowerCase() !== toRecipient.toLowerCase());
-    const ccParam = finalCcEmails.length > 0 ? `&cc=${finalCcEmails.join(',')}` : '';
-
-    const statusText = status.toUpperCase();
-    const reasonLine = (status === 'rejected' && rejectionReasonText)
-      ? `• Reason for Rejection: ${rejectionReasonText}\n`
-      : '';
-
-    const subject = encodeURIComponent(`Leave Request ${statusText}: ${leaveRequest.employeeName || 'Employee'} - ${leaveRequest.type}`);
-    const body = encodeURIComponent(
-      `Dear ${leaveRequest.employeeName || 'Team Member'},\n\n` +
-      `Your leave request has been ${statusText}.\n\n` +
-      `• Employee Name: ${leaveRequest.employeeName}\n` +
-      `• Employee ID: ${leaveRequest.employeeId}\n` +
-      `• Leave Type: ${leaveRequest.type}\n` +
-      `• Date Range: ${leaveRequest.startDate} to ${leaveRequest.endDate}\n` +
-      `• Duration: ${leaveRequest.days} day(s)\n` +
-      `• Decision: ${statusText}\n` +
-      reasonLine +
-      `\n` +
-      `Best regards,\n` +
-      `Management Team`
-    );
-
-    // CRITICAL: toRecipient and cc emails must NOT have '@' encoded to '%40',
-    // as email clients (Outlook, Windows Mail) require literal '@' in recipient addresses.
-    const mailtoUrl = `mailto:${toRecipient || recipients}?subject=${subject}${ccParam || ''}&body=${body}`;
-
-    try {
-      const link = document.createElement('a');
-      link.href = mailtoUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      setTimeout(() => {
-        try {
-          document.body.removeChild(link);
-        } catch (e) {}
-      }, 500);
-    } catch (err) {
-      window.location.href = mailtoUrl;
-    }
-  };
-
   const handleStatusUpdate = async (targetLeaveOrId, newStatus, rejectionReasonText = '') => {
     const backendStatus = newStatus === 'approved' ? 'Approved' : 'Rejected';
     
     // Resolve leave object reliably whether passed as object or id
     const leaveId = typeof targetLeaveOrId === 'object' && targetLeaveOrId ? targetLeaveOrId.id : targetLeaveOrId;
-    const leaveRequest = (typeof targetLeaveOrId === 'object' && targetLeaveOrId)
-      ? targetLeaveOrId
-      : leaves.find((l) => String(l.id) === String(leaveId)) || null;
-
-    // 1. Immediately trigger the email client synchronously so browser doesn't block mailto navigation
-    if (leaveRequest) {
-      sendReturnEmailToEmployee(leaveRequest, newStatus, rejectionReasonText);
-    }
-
-    const reviewerRole = userRole || userJobRole || (isSuperAdmin ? 'ADMIN' : isHR ? 'HR' : isManager ? 'MANAGER' : isTL ? 'TL' : 'MANAGEMENT');
-    const reviewerName = user?.name || user?.username || 'Administrator';
-    
+    if (!leaveId || statusUpdatingId) return false;
+    setStatusUpdatingId(leaveId);
+    setPageError('');
     try {
-      await api.put(`/api/employees/leave/${leaveId}/status`, { 
+      const response = await api.put(`/api/employees/leave/${leaveId}/status`, {
         status: backendStatus,
-        reviewer_role: reviewerRole,
-        reviewer_name: reviewerName,
         rejection_reason: rejectionReasonText || null
       });
-    } catch (error) {
-      console.warn('API status update error:', error);
-    }
-    
-    dispatch(updateLeaveStatus({ id: leaveId, status: newStatus, rejectionReason: rejectionReasonText }));
-
-    // Sync status change to localStorage
-    try {
-      const currentLocal = JSON.parse(localStorage.getItem('mpx_employee_leaves') || '[]');
-      const updatedLocal = currentLocal.map((l) =>
-        String(l.id) === String(leaveId) ? { ...l, status: newStatus, rejectionReason: rejectionReasonText } : l
-      );
-      localStorage.setItem('mpx_employee_leaves', JSON.stringify(updatedLocal));
+      const saved = response?.leave_request;
+      if (!saved || String(saved.status).toLowerCase() !== newStatus) {
+        throw new Error('The server did not confirm the leave decision.');
+      }
+      dispatch(updateLeaveStatus({
+        id: leaveId,
+        status: newStatus,
+        rejectionReason: saved.rejection_reason || '',
+      }));
       window.dispatchEvent(new Event('mpx_leaves_updated'));
-    } catch (err) { }
+      setPageError('');
+      return true;
+    } catch (error) {
+      setPageError(error?.message || 'Could not update the leave request. Please retry.');
+      return false;
+    } finally {
+      setStatusUpdatingId(null);
+    }
   };
 
   const initiateReject = (leave) => {
@@ -804,11 +605,12 @@ export const LeaveManagement = () => {
     const leaveToReject = rejectingLeave;
     const reasonText = rejectionReason.trim();
 
-    setRejectingLeave(null);
-    setRejectionReason('');
-    setRejectionError('');
-
-    await handleStatusUpdate(leaveToReject, 'rejected', reasonText);
+    const updated = await handleStatusUpdate(leaveToReject, 'rejected', reasonText);
+    if (updated) {
+      setRejectingLeave(null);
+      setRejectionReason('');
+      setRejectionError('');
+    }
   };
 
   // Approvers (Admin, HR, Manager, TL) see ALL employee requests list.
@@ -830,7 +632,7 @@ export const LeaveManagement = () => {
     });
 
     // Ensure current month is present
-    const currentYm = new Date().toISOString().slice(0, 7);
+    const currentYm = getKolkataYearMonth();
     if (!monthMap.has(currentYm)) {
       monthMap.set(currentYm, 0);
     }
@@ -841,8 +643,8 @@ export const LeaveManagement = () => {
       const parts = ym.split('-');
       const year = parseInt(parts[0], 10);
       const month = parseInt(parts[1], 10);
-      const dateObj = new Date(year, month - 1, 1);
-      const label = dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      const dateObj = new Date(Date.UTC(year, month - 1, 15));
+      const label = dateObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', year: 'numeric' });
       return {
         value: ym,
         label: isNaN(dateObj.getTime()) ? ym : label,
@@ -853,11 +655,7 @@ export const LeaveManagement = () => {
   // Real-time status counts (scoped to current month filter if active)
   const statusCounts = useMemo(() => {
     const monthScopedLeaves = baseLeaves.filter((leave) => {
-      return (
-        monthFilter === 'all' ||
-        (leave.startDate && leave.startDate.startsWith(monthFilter)) ||
-        (leave.endDate && leave.endDate.startsWith(monthFilter))
-      );
+      return leaveOverlapsMonth(leave, monthFilter);
     });
 
     return {
@@ -886,10 +684,7 @@ export const LeaveManagement = () => {
       const statusMatch =
         statusFilter === 'all' || leaveStatus === statusFilter.toLowerCase();
 
-      const monthMatch =
-        monthFilter === 'all' ||
-        (leave.startDate && leave.startDate.startsWith(monthFilter)) ||
-        (leave.endDate && leave.endDate.startsWith(monthFilter));
+      const monthMatch = leaveOverlapsMonth(leave, monthFilter);
 
       const query = searchQuery.trim().toLowerCase();
       const searchMatch =
@@ -956,8 +751,18 @@ export const LeaveManagement = () => {
         )}
       </div>
 
+      {pageError && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{pageError}</span>
+          <button type="button" onClick={() => { setPageError(''); loadLeaves(); }} className="ml-auto shrink-0 font-semibold underline">Refresh</button>
+        </div>
+      )}
+
       {/* Leave Balance Display */}
       {!isSuperAdmin && (
+        <>
+        <p className="-mb-3 text-xs text-slate-500 dark:text-slate-400">Current-year balances reserve leave from both pending and approved requests.</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/30 dark:to-emerald-900/30 border border-emerald-200/60 dark:border-emerald-800/50 p-4">
             <div className="flex items-center justify-between">
@@ -993,36 +798,36 @@ export const LeaveManagement = () => {
             </div>
           </div>
         </div>
+        </>
       )}
 
       {/* Table Filter Controls */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Quick Filter Pill Tabs */}
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1">
             {[
               { id: 'all', label: 'All', count: statusCounts.all },
-              { id: 'pending', label: 'Pending', count: statusCounts.pending, dotClass: 'bg-amber-500' },
-              { id: 'approved', label: 'Approved', count: statusCounts.approved, dotClass: 'bg-emerald-500' },
-              { id: 'rejected', label: 'Rejected', count: statusCounts.rejected, dotClass: 'bg-rose-500' },
+              { id: 'pending', label: 'Pending', count: statusCounts.pending },
+              { id: 'approved', label: 'Approved', count: statusCounts.approved },
+              { id: 'rejected', label: 'Rejected', count: statusCounts.rejected },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                onClick={() => { setStatusFilter(tab.id); goToLeavePage(1); }}
+                className={`px-2 py-1.5 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                   statusFilter === tab.id
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                    ? 'text-primary-700 dark:text-primary-300'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
-                {tab.dotClass && <span className={`w-2 h-2 rounded-full shrink-0 ${tab.dotClass}`} />}
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                  className={`text-[10px] font-bold ${
                     statusFilter === tab.id
-                      ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400'
-                      : 'bg-slate-200/70 dark:bg-slate-700/70 text-slate-500 dark:text-slate-400'
+                      ? 'text-primary-600 dark:text-primary-400'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {tab.count}
@@ -1037,7 +842,7 @@ export const LeaveManagement = () => {
               <CalendarIcon className="w-3.5 h-3.5 absolute left-3 text-slate-400 pointer-events-none" />
               <select
                 value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
+                onChange={(e) => { setMonthFilter(e.target.value); goToLeavePage(1); }}
                 className="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20 cursor-pointer shadow-xs transition-colors"
                 aria-label="Filter leave requests by month"
               >
@@ -1052,7 +857,7 @@ export const LeaveManagement = () => {
             {monthFilter !== 'all' && (
               <button
                 type="button"
-                onClick={() => setMonthFilter('all')}
+                onClick={() => { setMonthFilter('all'); goToLeavePage(1); }}
                 className="text-[11px] font-semibold text-primary-600 dark:text-primary-400 hover:underline px-1 cursor-pointer"
                 title="Clear month filter"
               >
@@ -1069,7 +874,7 @@ export const LeaveManagement = () => {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); goToLeavePage(1); }}
               placeholder="Search employee, ID, reason..."
               className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 shadow-xs transition-all"
             />
@@ -1081,6 +886,7 @@ export const LeaveManagement = () => {
                 setStatusFilter('all');
                 setMonthFilter('all');
                 setSearchQuery('');
+                goToLeavePage(1);
               }}
               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors whitespace-nowrap shadow-xs cursor-pointer"
               title="Reset all filters"
@@ -1091,7 +897,7 @@ export const LeaveManagement = () => {
         </div>
       </div>
 
-      {displayedLeaves.length > 0 ? (
+      {pageError ? null : displayedLeaves.length > 0 ? (
         <div className="w-full overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
@@ -1161,6 +967,7 @@ export const LeaveManagement = () => {
                       {leave.status === 'pending' ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
+                            disabled={Boolean(statusUpdatingId)}
                             onClick={() => handleStatusUpdate(leave, 'approved')}
                             className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors"
                             title="Approve Request"
@@ -1168,6 +975,7 @@ export const LeaveManagement = () => {
                             <Check className="w-4 h-4" />
                           </button>
                           <button
+                            disabled={Boolean(statusUpdatingId)}
                             onClick={() => initiateReject(leave)}
                             className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 transition-colors"
                             title="Reject Request"
@@ -1218,7 +1026,7 @@ export const LeaveManagement = () => {
           <Input
             label="Staff Name"
             value={formData.employeeName}
-            onChange={(e) => setFormData((p) => ({ ...p, employeeName: e.target.value }))}
+            readOnly
             required
           />
           <Select
@@ -1254,6 +1062,7 @@ export const LeaveManagement = () => {
           <Input
             label="Reason / Notes"
             value={formData.reason}
+            maxLength={4000}
             onChange={(e) => setFormData((p) => ({ ...p, reason: e.target.value }))}
             placeholder="Details for manager review..."
           />
@@ -1290,23 +1099,6 @@ export const LeaveManagement = () => {
                 />
               </div>
               
-              {/* Direct Email Overrides / Manual Entry */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <Input
-                  label="Custom Manager Email"
-                  type="email"
-                  value={formData.managerEmail}
-                  onChange={(e) => setFormData((p) => ({ ...p, managerEmail: e.target.value }))}
-                  placeholder="manager@company.com"
-                />
-                <Input
-                  label="Custom TL Email"
-                  type="email"
-                  value={formData.tlEmail}
-                  onChange={(e) => setFormData((p) => ({ ...p, tlEmail: e.target.value }))}
-                  placeholder="tl@company.com"
-                />
-              </div>
             </div>
           )}
           {formError && (
@@ -1403,6 +1195,15 @@ export const LeaveManagement = () => {
               </div>
             </div>
 
+            {selectedLeave.status === 'rejected' && selectedLeave.rejectionReason && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Rejection Reason</label>
+                <div className="whitespace-pre-wrap rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+                  {selectedLeave.rejectionReason}
+                </div>
+              </div>
+            )}
+
             {/* If rejected and reason exists, show Rejection Reason */}
             {selectedLeave.status === 'rejected' && selectedLeave.rejectionReason && (
               <div className="space-y-1.5">
@@ -1423,9 +1224,9 @@ export const LeaveManagement = () => {
                     variant="primary"
                     size="sm"
                     icon={Check}
-                    onClick={() => {
-                      handleStatusUpdate(selectedLeave, 'approved');
-                      setSelectedLeave(null);
+                    disabled={Boolean(statusUpdatingId)}
+                    onClick={async () => {
+                      if (await handleStatusUpdate(selectedLeave, 'approved')) setSelectedLeave(null);
                     }}
                   >
                     Approve
@@ -1519,8 +1320,10 @@ export const LeaveManagement = () => {
               size="sm"
               type="submit"
               icon={Send}
+              isLoading={Boolean(statusUpdatingId)}
+              disabled={Boolean(statusUpdatingId)}
             >
-              Confirm Reject & Send Mail
+              Confirm Rejection
             </Button>
           </div>
         </form>

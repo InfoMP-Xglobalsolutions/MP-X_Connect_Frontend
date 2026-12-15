@@ -154,12 +154,12 @@ export const TaskCard = ({
         const day = parseInt(parts[2], 10);
         if (year > 1900 && month >= 0 && month < 12) {
           const d = new Date(year, month, day);
-          return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          return d.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric', year: 'numeric' });
         }
       }
       const d = new Date(cleanStr);
       if (isNaN(d.getTime())) return cleanStr;
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      return d.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric', year: 'numeric' });
     } catch {
       return String(dateStr);
     }

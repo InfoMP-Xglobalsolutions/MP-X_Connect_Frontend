@@ -28,14 +28,20 @@ export const CustomerFilters = ({
           <Select
             value={plan}
             onChange={(e) => onPlanChange(e.target.value)}
-            options={['All Plans', 'Enterprise Tier', 'Professional', 'Starter']}
+            options={['All Plans', 'Enterprise Tier', 'Professional', 'Starter', 'Custom Enterprise']}
           />
         </div>
         <div className="w-full sm:w-36">
           <Select
             value={status}
             onChange={(e) => onStatusChange(e.target.value)}
-            options={['All Statuses', 'active', 'pending', 'inactive']}
+            options={[
+              { label: 'All Statuses', value: 'All Statuses' },
+              { label: 'Active', value: 'active' },
+              { label: 'Inactive', value: 'inactive' },
+              { label: 'On Hold', value: 'on_hold' },
+              { label: 'Pending', value: 'pending' },
+            ]}
           />
         </div>
       </div>
@@ -43,7 +49,10 @@ export const CustomerFilters = ({
       <div className="flex flex-wrap items-center gap-2.5 justify-start sm:justify-end">
         <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
           <button
+            type="button"
             onClick={() => onViewModeChange('table')}
+            title="Table View"
+            aria-label="Table View"
             className={`p-1.5 rounded-lg transition-colors ${
               viewMode === 'table'
                 ? 'bg-white dark:bg-slate-700 text-primary-600 dark:text-primary-400 shadow-sm'
@@ -53,7 +62,10 @@ export const CustomerFilters = ({
             <List className="w-4 h-4" />
           </button>
           <button
+            type="button"
             onClick={() => onViewModeChange('grid')}
+            title="Grid View"
+            aria-label="Grid View"
             className={`p-1.5 rounded-lg transition-colors ${
               viewMode === 'grid'
                 ? 'bg-white dark:bg-slate-700 text-primary-600 dark:text-primary-400 shadow-sm'

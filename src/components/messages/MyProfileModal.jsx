@@ -336,11 +336,11 @@ export const MyProfileModal = ({
       // CHANGES
       const isToday = d.toDateString() === new Date().toDateString();
       // CHANGES
-      const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const timeStr = d.toLocaleTimeString([], {  timeZone: 'Asia/Kolkata',hour: 'numeric', minute: '2-digit' });
       // CHANGES
       if (isToday) return `Clears today at ${timeStr}`;
       // CHANGES
-      return `Clears on ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${timeStr}`;
+      return `Clears on ${d.toLocaleDateString([], {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' })} at ${timeStr}`;
     // CHANGES
     } catch {
       // CHANGES

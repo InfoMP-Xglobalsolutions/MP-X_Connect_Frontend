@@ -21,13 +21,7 @@ export const performanceService = {
     }
   },
   getAnalytics: async (timeframe = 'Quarterly') => {
-    try {
-      const data = await api.get('/api/performance/analytics', { params: { timeframe } });
-      return data;
-    } catch (error) {
-      console.warn('Failed to fetch performance analytics from /api/performance/analytics:', error);
-      return null;
-    }
+    return api.get('/api/performance/analytics', { params: { timeframe } });
   },
   getByEmployeeId: async (employeeId) => {
     try {

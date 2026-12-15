@@ -120,8 +120,8 @@ const deriveWeekAndMonth = (startStr, closingStr, sprintDuration) => {
   if (closingStr) {
     const end = new Date(`${closingStr.slice(0, 10)}T00:00:00`);
     if (!isNaN(end.getTime())) {
-      const sShort = start.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
-      const eShort = end.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      const sShort = start.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: '2-digit' });
+      const eShort = end.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: '2-digit' });
       const durStr = String(sprintDuration || '').toLowerCase();
       if (durStr.includes('2 week') || durStr.includes('2') || durStr.includes('month')) {
         const endWeekNum = end.getMonth() === start.getMonth()
@@ -2359,10 +2359,10 @@ export const SprintTaskModal = ({
                       const holidayInfo = holidaysInSprint.find((h) => h.date === dateStr);
                       const dObj = new Date(`${dateStr.slice(0, 10)}T00:00:00`);
                       const dayName = !isNaN(dObj.getTime())
-                        ? dObj.toLocaleDateString('en-US', { weekday: 'short' })
+                        ? dObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'short' })
                         : 'DAY';
                       const monthDay = !isNaN(dObj.getTime())
-                        ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', { month: 'short' })}`
+                        ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short' })}`
                         : dateStr;
 
                       const isLeaveBlocked = !isAddMode || (!isSelected && availablePlanningHoursForNew < 8);

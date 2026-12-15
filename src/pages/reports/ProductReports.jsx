@@ -148,7 +148,7 @@ export const ProductReports = () => {
     try {
       const d = new Date(dateStr);
       return !isNaN(d.getTime())
-        ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+        ? d.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',year: 'numeric', month: 'short', day: 'numeric' })
         : String(dateStr);
     } catch {
       return String(dateStr);

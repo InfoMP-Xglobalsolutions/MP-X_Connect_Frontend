@@ -264,11 +264,12 @@ export const EventForm = ({ onSubmit, onCancel, isLoading, initialData }) => {
   // Format Helpers
   const formatDateDisplay = (dateStr) => {
     if (!dateStr) return '';
-    const d = new Date(dateStr + 'T00:00:00');
-    if (isNaN(d.getTime())) return dateStr;
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = d.toLocaleString('en-US', { month: 'short' });
-    const year = d.getFullYear();
+    const parts = String(dateStr).slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+    const [year, monthNumber, dayNumber] = parts;
+    const d = new Date(Date.UTC(year, monthNumber - 1, dayNumber));
+    const day = String(dayNumber).padStart(2, '0');
+    const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' });
     return `${day} ${month} ${year}`;
   };
 

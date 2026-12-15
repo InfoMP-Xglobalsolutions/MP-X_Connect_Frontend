@@ -11,6 +11,7 @@ export const StatCard = ({
   icon: Icon,
   color = 'primary', // primary | emerald | amber | cyan | purple | rose
   className = '',
+  onClick,
 }) => {
   const stylesMap = {
     primary: {
@@ -89,6 +90,15 @@ export const StatCard = ({
 
   return (
     <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
+      } : undefined}
       className={cn(
         'group relative overflow-hidden rounded-[12px] border p-4 sm:p-5 shadow-xs hover:shadow-lg transition-all duration-300 ease-out hover:-translate-y-0.5 cursor-pointer',
         currentStyle.card,

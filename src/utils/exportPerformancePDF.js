@@ -469,7 +469,7 @@ export const exportPerformancePDF = async (options = {}) => {
       : `Scope: Comprehensive Workforce (${scoreRows.length} staff members)`;
   doc.text(
     `Cadence: ${timeframe}  |  ${scopeText}  |  Generated: ${new Date().toLocaleDateString('en-US', {
-      year: 'numeric',
+ timeZone: 'Asia/Kolkata',      year: 'numeric',
       month: 'short',
       day: 'numeric',
     })}`,

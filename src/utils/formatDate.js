@@ -1,10 +1,27 @@
+export const APP_TIME_ZONE = 'Asia/Kolkata';
+
+export const parseAppDate = (dateInput) => {
+  if (dateInput instanceof Date) return Number.isNaN(dateInput.getTime()) ? null : dateInput;
+  if (typeof dateInput !== 'string') {
+    const date = new Date(dateInput);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const value = dateInput.trim();
+  const normalized = /[T ]\d{2}:\d{2}/.test(value) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(value)
+    ? `${value.replace(' ', 'T')}Z`
+    : value;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 export const formatDate = (dateInput, format = 'medium') => {
   if (!dateInput) return '';
-  const date = new Date(dateInput);
-  if (isNaN(date.getTime())) return '';
+  const date = parseAppDate(dateInput);
+  if (!date) return '';
 
   if (format === 'short') {
     return new Intl.DateTimeFormat('en-US', {
+      timeZone: APP_TIME_ZONE,
       month: 'short',
       day: 'numeric',
     }).format(date);
@@ -12,6 +29,7 @@ export const formatDate = (dateInput, format = 'medium') => {
 
   if (format === 'medium') {
     return new Intl.DateTimeFormat('en-US', {
+      timeZone: APP_TIME_ZONE,
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -20,6 +38,7 @@ export const formatDate = (dateInput, format = 'medium') => {
 
   if (format === 'full') {
     return new Intl.DateTimeFormat('en-US', {
+      timeZone: APP_TIME_ZONE,
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -29,15 +48,20 @@ export const formatDate = (dateInput, format = 'medium') => {
   }
 
   if (format === 'iso') {
-    return date.toISOString().split('T')[0];
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
   }
 
-  return date.toLocaleDateString();
+  return date.toLocaleDateString('en-IN', { timeZone: APP_TIME_ZONE });
 };
 
 export const formatRelativeTime = (dateInput) => {
   if (!dateInput) return '';
-  const date = new Date(dateInput);
+  const date = parseAppDate(dateInput);
+  if (!date) return '';
   const now = new Date();
   const diffInSeconds = Math.floor((now - date) / 1000);
 
@@ -57,8 +81,7 @@ export const getMessageDate = (messageOrDate) => {
     return isNaN(messageOrDate.getTime()) ? null : messageOrDate;
   }
   if (typeof messageOrDate === 'number') {
-    const d = new Date(messageOrDate);
-    return isNaN(d.getTime()) ? null : d;
+    return parseAppDate(messageOrDate);
   }
   if (typeof messageOrDate === 'string') {
     // Avoid parsing time-only strings like "11:34 AM"
@@ -79,8 +102,7 @@ export const getMessageDate = (messageOrDate) => {
       return isNaN(raw.getTime()) ? null : raw;
     }
     if (typeof raw === 'number') {
-      const d = new Date(raw);
-      return isNaN(d.getTime()) ? null : d;
+      return parseAppDate(raw);
     }
     if (typeof raw === 'string') {
       if (/^\d{1,2}:\d{2}(\s?[AP]M)?$/i.test(raw.trim())) {
@@ -103,15 +125,14 @@ export const getMessageDate = (messageOrDate) => {
 export const formatChatDateSeparator = (timestampOrMessage, referenceNow = new Date()) => {
   const date = getMessageDate(timestampOrMessage);
   if (!date) return 'Today';
-
-  const now = referenceNow;
-
-  // Normalize both dates to midnight (00:00:00.000) in the local timezone
-  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-  const msgMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
-
-  const diffTime = todayMidnight.getTime() - msgMidnight.getTime();
-  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+  const getParts = (value) => Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long',
+  }).formatToParts(value).map(({ type, value: part }) => [type, part]));
+  const nowParts = getParts(referenceNow);
+  const messageParts = getParts(date);
+  const todayMidnight = Date.UTC(Number(nowParts.year), Number(nowParts.month) - 1, Number(nowParts.day));
+  const messageMidnight = Date.UTC(Number(messageParts.year), Number(messageParts.month) - 1, Number(messageParts.day));
+  const diffDays = Math.round((todayMidnight - messageMidnight) / 86400000);
 
   // 1. Today (diffDays <= 0 covers today and future clock-skew)
   if (diffDays <= 0) {
@@ -125,13 +146,12 @@ export const formatChatDateSeparator = (timestampOrMessage, referenceNow = new D
 
   // 3. Current calendar week (Monday to Sunday)
   // Day of week: 0 = Sun, 1 = Mon, ..., 6 = Sat
-  const dayOfWeek = now.getDay();
+  const dayOfWeek = new Date(todayMidnight).getUTCDay();
   const daysSinceMonday = (dayOfWeek + 6) % 7;
-  const startOfWeekMidnight = new Date(todayMidnight);
-  startOfWeekMidnight.setDate(startOfWeekMidnight.getDate() - daysSinceMonday);
+  const startOfWeekMidnight = todayMidnight - daysSinceMonday * 86400000;
 
   // If the message date falls on or after Monday of this current week
-  if (msgMidnight.getTime() >= startOfWeekMidnight.getTime()) {
+  if (messageMidnight >= startOfWeekMidnight) {
     const weekdayNames = [
       'Sunday',
       'Monday',
@@ -141,19 +161,19 @@ export const formatChatDateSeparator = (timestampOrMessage, referenceNow = new D
       'Friday',
       'Saturday',
     ];
-    return weekdayNames[date.getDay()];
+    return weekdayNames[new Date(messageMidnight).getUTCDay()];
   }
 
   // 4. Older messages outside current week: DD/MM/YYYY
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
+  const day = String(messageParts.day).padStart(2, '0');
+  const month = String(messageParts.month).padStart(2, '0');
+  const year = messageParts.year;
   return `${day}/${month}/${year}`;
 };
 
 /**
  * Determines whether currentMessage starts a new date group compared to previousMessage.
- * Compares calendar dates in the local timezone.
+ * Compares calendar dates in Asia/Kolkata.
  */
 export const shouldShowDateSeparator = (previousMessage, currentMessage) => {
   if (!currentMessage) return false;
@@ -166,9 +186,6 @@ export const shouldShowDateSeparator = (previousMessage, currentMessage) => {
     return Boolean(!prevDate && currDate);
   }
 
-  return (
-    prevDate.getFullYear() !== currDate.getFullYear() ||
-    prevDate.getMonth() !== currDate.getMonth() ||
-    prevDate.getDate() !== currDate.getDate()
-  );
+  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, dateStyle: 'short' }).format(prevDate) !==
+    new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, dateStyle: 'short' }).format(currDate);
 };

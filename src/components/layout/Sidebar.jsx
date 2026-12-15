@@ -122,6 +122,7 @@ export const Sidebar = () => {
 
   // Helper to determine if an individual leaf or action item is accessible
   const isItemAccessible = useCallback((item) => {
+    if (item.id === 'audit-log') return userRole === 'SUPER_ADMIN';
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') return true;
 
     if (item.roles && item.roles.length > 0 && !isRoleAllowed(item.roles, userRole)) {

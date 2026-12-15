@@ -22,6 +22,7 @@ const Employees = lazy(() => import('../pages/employees/Employees'));
 const AddEmployee = lazy(() => import('../pages/employees/AddEmployee'));
 const EmployeeDetails = lazy(() => import('../pages/employees/EmployeeDetails'));
 const Attendance = lazy(() => import('../pages/employees/Attendance'));
+const AuditLog = lazy(() => import('../pages/admin/AuditLog'));
 const LeaveManagement = lazy(() => import('../pages/employees/LeaveManagement'));
 const EmployeePerformance = lazy(() => import('../pages/employees/EmployeePerformance'));
 
@@ -131,7 +132,7 @@ export const AppRoutes = () => {
         <Route path="/employees/attendance" element={<Attendance />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'EMPLOYEE']} moduleKey="leave" />}>
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'HR', 'TL', 'TEAM_LEAD', 'TEAM LEAD', 'PROJECT_LEAD', 'LEAD', 'EMPLOYEE']} moduleKey="leave" />}>
         <Route path="/employees/leave" element={<LeaveManagement />} />
       </Route>
 
@@ -200,7 +201,7 @@ export const AppRoutes = () => {
           2. MANAGER + HR + SUPER ADMIN
       ===================================================== */}
 
-      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL']} moduleKey="employees" />}>
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD', 'TEAM LEAD']} moduleKey="employees" />}>
         <Route path="/employees/add" element={<AddEmployee />} />
         <Route path="/employees/performance" element={<EmployeePerformance />} />
         <Route path="/employees" element={<Employees />} />
@@ -251,6 +252,10 @@ export const AppRoutes = () => {
         <Route path="/admin" element={<Navigate to="/admin/assignment-changes" replace />} />
         <Route path="/admin/assignment-changes" element={<LeadEmployeeChanges />} />
         <Route path="/admin/budget-updates" element={<BudgetUpdates />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} moduleKey="settings" superAdminOnly />}>
+        <Route path="/audit-log" element={<AuditLog />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} moduleKey="settings" />}>

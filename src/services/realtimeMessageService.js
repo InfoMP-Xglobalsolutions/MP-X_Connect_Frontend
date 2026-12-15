@@ -1,4 +1,18 @@
 import api from './api';
+import { reportClientError, reportClientRecovery } from '../utils/errorReporter';
+
+const getTokenIdentity = (token) => {
+  if (!token) return '';
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return '';
+    const normalized = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')));
+    return String(decoded.employee_id || decoded.user_id || decoded.username || '').trim();
+  } catch {
+    return '';
+  }
+};
 
 class RealtimeMessageService {
   constructor() {
@@ -31,6 +45,10 @@ class RealtimeMessageService {
   }
 
   getWsUrl(userId) {
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
+    // The server authorizes the socket path against the JWT identity. Use that
+    // canonical identifier rather than UI-only ids that may differ by model.
+    const socketUserId = getTokenIdentity(token) || userId;
     let baseUrl = '';
     if (typeof window !== 'undefined' && window.location) {
       const hostname = window.location.hostname;
@@ -41,9 +59,9 @@ class RealtimeMessageService {
         const wsBase = import.meta.env.VITE_WS_BASE_URL;
         if (wsBase && (wsBase.includes('localhost') || wsBase.includes('127.0.0.1'))) {
           const cleanWs = wsBase.replace(/\/+$/, '');
-          baseUrl = `${cleanWs}/api/messages/ws/${encodeURIComponent(userId)}`;
+          baseUrl = `${cleanWs}/api/messages/ws/${encodeURIComponent(socketUserId)}`;
         } else {
-          baseUrl = `${wsProtocol}//127.0.0.1:8000/api/messages/ws/${encodeURIComponent(userId)}`;
+          baseUrl = `${wsProtocol}//127.0.0.1:8000/api/messages/ws/${encodeURIComponent(socketUserId)}`;
         }
       } else {
         // When accessing via LAN IP or hostname (e.g. http://192.168.1.4:3000)
@@ -51,20 +69,19 @@ class RealtimeMessageService {
         if (wsBase && !wsBase.includes('localhost') && !wsBase.includes('127.0.0.1')) {
           const cleanWs = wsBase.replace(/\/+$/, '');
           if (cleanWs.startsWith('ws://') || cleanWs.startsWith('wss://')) {
-            baseUrl = `${cleanWs}/api/messages/ws/${encodeURIComponent(userId)}`;
+            baseUrl = `${cleanWs}/api/messages/ws/${encodeURIComponent(socketUserId)}`;
           } else {
             const host = cleanWs.replace(/^https?:\/\//, '');
-            baseUrl = `${wsProtocol}//${host}/api/messages/ws/${encodeURIComponent(userId)}`;
+            baseUrl = `${wsProtocol}//${host}/api/messages/ws/${encodeURIComponent(socketUserId)}`;
           }
         } else {
-          baseUrl = `${wsProtocol}//${hostname}:8000/api/messages/ws/${encodeURIComponent(userId)}`;
+          baseUrl = `${wsProtocol}//${hostname}:8000/api/messages/ws/${encodeURIComponent(socketUserId)}`;
         }
       }
     } else {
-      baseUrl = `ws://127.0.0.1:8000/api/messages/ws/${encodeURIComponent(userId)}`;
+      baseUrl = `ws://127.0.0.1:8000/api/messages/ws/${encodeURIComponent(socketUserId)}`;
     }
 
-    const token = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
     if (token) {
       baseUrl += `${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
     }
@@ -73,6 +90,13 @@ class RealtimeMessageService {
 
   connect(userId) {
     if (!userId) return;
+    const authToken = typeof window !== 'undefined' ? sessionStorage.getItem('mpx_auth_token') : null;
+    // The endpoint requires a bearer token in the WebSocket query string.
+    // Avoid creating unauthenticated sockets (and false operational incidents).
+    if (!authToken) {
+      this.disconnect();
+      return;
+    }
 
     if (
       this.ws &&
@@ -86,13 +110,22 @@ class RealtimeMessageService {
     this.userId = userId;
     this.isExplicitlyClosed = false;
 
+    let recoveryOperation = `WS /api/messages/ws/${encodeURIComponent(userId)}`;
     try {
       const url = this.getWsUrl(userId);
+      recoveryOperation = `WS ${url}`;
+      try {
+        recoveryOperation = `WS ${new URL(url).pathname}`;
+      } catch {
+        // Preserve a stable raw WebSocket URL key if URL parsing is unavailable.
+      }
       this.ws = new WebSocket(url);
+      let socketErrorOccurred = false;
 
       this.ws.onopen = () => {
         this.reconnectAttempts = 0;
         this.startHeartbeat();
+        reportClientRecovery(recoveryOperation);
         this.emit('connection_status', { connected: true });
       };
 
@@ -108,21 +141,37 @@ class RealtimeMessageService {
         }
       };
 
-      this.ws.onclose = () => {
+      this.ws.onclose = (event) => {
         this.stopHeartbeat();
         this.emit('connection_status', { connected: false });
-        if (!this.isExplicitlyClosed) {
+        // 1008 is a permanent policy/auth rejection; retrying the same token
+        // only creates repeated failures and audit incidents.
+        if (!this.isExplicitlyClosed && event?.code !== 1008) {
+          if (socketErrorOccurred) {
+            reportClientError({
+              message: 'Realtime WebSocket connection failed',
+              source: 'Realtime Error',
+              operation: recoveryOperation,
+            });
+          }
           this.scheduleReconnect();
         }
       };
 
       this.ws.onerror = (err) => {
         if (!this.isExplicitlyClosed) {
+          socketErrorOccurred = true;
           console.warn('[Realtime] WebSocket error:', err);
         }
       };
     } catch (err) {
       console.error('[Realtime] Failed to connect WebSocket:', err);
+      reportClientError({
+        message: err?.message || 'Realtime WebSocket connection failed',
+        stack: err?.stack,
+        source: 'Realtime Error',
+        operation: recoveryOperation,
+      });
       this.scheduleReconnect();
     }
   }

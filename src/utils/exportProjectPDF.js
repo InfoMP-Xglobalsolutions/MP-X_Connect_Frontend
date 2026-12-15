@@ -516,7 +516,7 @@ export const exportProjectPDF = async (project, comments = [], documents = [], t
     const category = d.category || d.type || d.file_type || (String(fileName).endsWith('.zip') ? 'ZIP Archive' : 'Documentation');
     const uploadedBy = d.uploaded_by || d.author || d.uploader || project.lead || 'Project Lead';
     const dateStr = d.created_at || d.uploaded_at || d.date
-      ? new Date(d.created_at || d.uploaded_at || d.date).toLocaleDateString()
+      ? new Date(d.created_at || d.uploaded_at || d.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
       : '—';
     const desc = d.description || d.purpose || (String(fileName).endsWith('.zip') ? 'Source code and archive release package' : 'Technical deliverable specification document');
     return [idx + 1, fileName, category, `${uploadedBy} (${dateStr})`, desc];
@@ -554,7 +554,7 @@ export const exportProjectPDF = async (project, comments = [], documents = [], t
     const author = c.author_name || c.author || c.user_name || c.userName || 'Team Member';
     const dateVal = c.updated_at || c.created_at || c.date || c.timestamp;
     const dateStr = dateVal
-      ? `${new Date(dateVal).toLocaleString()}${c.is_edited || c.edited ? ' (edited)' : ''}`
+      ? `${new Date(dateVal).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}${c.is_edited || c.edited ? ' (edited)' : ''}`
       : '—';
     const { cleanText, imageUrl } = parseCommentData(c);
     let msg = cleanText || '—';

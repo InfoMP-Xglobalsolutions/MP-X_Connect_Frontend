@@ -103,14 +103,7 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
     ]).then(([projectsData, tasksData, leavesData]) => {
       if (!isMounted) return;
 
-      let allLeaves = Array.isArray(leavesData) ? [...leavesData] : [];
-      try {
-        const saved = JSON.parse(localStorage.getItem('mpx_employee_leaves') || '[]');
-        if (Array.isArray(saved)) {
-          const ids = new Set(allLeaves.map((l) => String(l.id)));
-          saved.forEach((sl) => { if (!ids.has(String(sl.id))) allLeaves.push(sl); });
-        }
-      } catch (e) {}
+      const allLeaves = Array.isArray(leavesData) ? leavesData : [];
 
       // Find matching leaves
       const matchedLeaves = [];

@@ -35,7 +35,7 @@ export const loadSavedMenuOrder = (storageKey) => {
  */
 export const sortItemsByOrder = (items, savedIds) => {
   if (!items || items.length === 0) return [];
-  if (!savedIds || !Array.isArray(savedIds) || savedIds.length === 0) return [...items];
+  if (!savedIds || !Array.isArray(savedIds) || savedIds.length === 0) savedIds = [];
 
   const itemMap = new Map();
   items.forEach((item) => itemMap.set(item.id, item));
@@ -57,6 +57,15 @@ export const sortItemsByOrder = (items, savedIds) => {
       result.push(item);
       placedIds.add(item.id);
     }
+  }
+
+  // Keep the Super Admin audit entry immediately above Settings even when an older
+  // saved drag order places it elsewhere.
+  const auditIndex = result.findIndex((item) => item.id === 'audit-log');
+  if (auditIndex >= 0) {
+    const [auditItem] = result.splice(auditIndex, 1);
+    const settingsIndex = result.findIndex((item) => item.id === 'settings');
+    result.splice(settingsIndex >= 0 ? settingsIndex : result.length, 0, auditItem);
   }
 
   return result;

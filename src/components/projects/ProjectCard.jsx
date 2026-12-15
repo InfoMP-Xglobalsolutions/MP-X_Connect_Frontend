@@ -13,7 +13,7 @@ const formatDateVal = (dateStr) => {
   const date = new Date(dateStr);
   if (isNaN(date.getTime())) return dateStr;
   const day = String(date.getDate()).padStart(2, '0');
-  const month = date.toLocaleString('en-US', { month: 'short' });
+  const month = date.toLocaleString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' });
   const year = date.getFullYear();
   return `${day}-${month}-${year}`;
 };

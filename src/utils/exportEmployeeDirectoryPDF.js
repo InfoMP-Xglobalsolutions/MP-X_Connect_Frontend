@@ -203,7 +203,7 @@ export const exportEmployeeDirectoryPDF = async (employees = []) => {
   doc.setTextColor(100, 116, 139);
   doc.text(
     `Total Workforce: ${employees.length} Members  |  Generated: ${new Date().toLocaleDateString('en-US', {
-      year: 'numeric',
+ timeZone: 'Asia/Kolkata',      year: 'numeric',
       month: 'short',
       day: 'numeric',
     })}`,

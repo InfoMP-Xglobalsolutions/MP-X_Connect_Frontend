@@ -208,7 +208,7 @@ export const GroupInfoModal = ({
             {groupDetails?.created_at && (
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
-                Created {new Date(groupDetails.created_at).toLocaleDateString()}
+                Created {new Date(groupDetails.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
               </p>
             )}
           </div>

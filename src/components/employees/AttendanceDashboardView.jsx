@@ -48,7 +48,7 @@ export const AttendanceDashboardView = ({
   const monthStart = new Date(`${selectedMonth}-01T00:00:00`);
   const daysInMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
   const firstDay = monthStart.getDay();
-  const monthLabel = monthStart.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const monthLabel = monthStart.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', year: 'numeric' });
   const today = new Date().toISOString().slice(0, 10);
   const monthRecords = attendance.filter((record) => record.date?.startsWith(selectedMonth));
   const presentCount = monthRecords.filter((record) => record.checkIn).length;

@@ -65,7 +65,7 @@ export const LeadEmployeeChanges = () => {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString;
     return date.toLocaleDateString('en-US', {
-      year: 'numeric',
+ timeZone: 'Asia/Kolkata',      year: 'numeric',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',

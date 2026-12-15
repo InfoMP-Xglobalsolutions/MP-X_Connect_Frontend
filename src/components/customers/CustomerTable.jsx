@@ -2,6 +2,7 @@ import React from 'react';
 import { Eye, Edit2, Trash2, Building2 } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getCustomerStatusBadge } from '../../services/customerService';
 
 export const CustomerTable = ({ customers = [], onView, onEdit, onDelete }) => {
   const hasActions = Boolean(onView || onEdit || onDelete);
@@ -22,6 +23,7 @@ export const CustomerTable = ({ customers = [], onView, onEdit, onDelete }) => {
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
           {customers.map((cust) => {
+            const statusBadge = getCustomerStatusBadge(cust.status);
             return (
               <tr
                 key={cust.id}
@@ -62,18 +64,8 @@ export const CustomerTable = ({ customers = [], onView, onEdit, onDelete }) => {
                 </td>
 
                 <td className="py-3.5 px-4">
-                  <Badge
-                    variant={
-                      cust.status === 'active'
-                        ? 'success'
-                        : cust.status === 'pending'
-                        ? 'warning'
-                        : 'neutral'
-                    }
-                    size="sm"
-                    dot
-                  >
-                    {cust.status}
+                  <Badge variant={statusBadge.variant} size="sm" dot>
+                    {statusBadge.label}
                   </Badge>
                 </td>
 

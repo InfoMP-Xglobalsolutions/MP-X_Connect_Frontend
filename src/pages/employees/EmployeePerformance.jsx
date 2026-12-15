@@ -1,33 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import PerformanceCommandCenter from '../../components/employees/PerformanceCommandCenter';
-import api from '../../services/api';
 import employeeService from '../../services/employeeService';
-import projectService from '../../services/projectService';
-import taskService from '../../services/taskService';
-import { setEmployees, setAttendance, setLeaves } from '../../store/slices/employeeSlice';
-import { setProjects } from '../../store/slices/projectSlice';
-import { setTasks } from '../../store/slices/taskSlice';
+import { setEmployees } from '../../store/slices/employeeSlice';
 import PageSkeleton from '../../components/common/PageSkeleton';
 
 export const EmployeePerformance = () => {
   const dispatch = useDispatch();
   const employees = useSelector((state) => state.employees.employees);
-  const attendance = useSelector((state) => state.employees.attendance);
-  const leaves = useSelector((state) => state.employees.leaves);
-  const projects = useSelector((state) => state.projects.projects);
-  const tasks = useSelector((state) => state.tasks.tasks);
   const currentUser = useSelector((state) => state.auth.user);
 
   const [timeframe, setTimeframe] = useState('Quarterly');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
-  const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const storedUser = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('mpx_auth_user') || '{}') : {};
-  const activeRole = (currentUser?.role || storedUser?.role || 'SUPER_ADMIN').toUpperCase();
-  const isSuperAdmin = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL'].includes(activeRole);
+  let storedUser = {};
+  try {
+    if (typeof window !== 'undefined') storedUser = JSON.parse(sessionStorage.getItem('mpx_auth_user') || '{}');
+  } catch {
+    storedUser = {};
+  }
+  const activeRole = String(currentUser?.role || storedUser?.role || '').toUpperCase().trim();
+  const isSuperAdmin = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'MGR', 'HR', 'TL', 'TEAM_LEAD', 'TEAM LEAD'].includes(activeRole);
 
   useEffect(() => {
     const loadPerformanceSources = async () => {
@@ -47,7 +41,7 @@ export const EmployeePerformance = () => {
     };
 
     loadPerformanceSources();
-  }, [dispatch]);
+  }, [dispatch, employees]);
 
   if (loading && employees.length === 0) {
     return <PageSkeleton type="cards" />;
@@ -56,11 +50,6 @@ export const EmployeePerformance = () => {
   return (
     <PerformanceCommandCenter
       employees={employees}
-      attendance={attendance}
-      leaves={leaves}
-      projects={projects}
-      tasks={tasks}
-      holidays={holidays}
       loading={loading}
       currentUser={currentUser}
       timeframe={timeframe}

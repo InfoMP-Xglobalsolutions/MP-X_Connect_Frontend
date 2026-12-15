@@ -25,9 +25,9 @@ export const UpdatePasswordModal = ({ isOpen, onClose, userEmail = '' }) => {
 
     const options = { month: 'short', day: 'numeric', year: 'numeric' };
     return {
-      expiryDate: expiry.toLocaleDateString('en-US', options),
-      warningDate: warning.toLocaleDateString('en-US', options),
-      today: now.toLocaleDateString('en-US', options)
+      expiryDate: expiry.toLocaleDateString('en-US', options, { timeZone: 'Asia/Kolkata' }),
+      warningDate: warning.toLocaleDateString('en-US', options, { timeZone: 'Asia/Kolkata' }),
+      today: now.toLocaleDateString('en-US', options, { timeZone: 'Asia/Kolkata' })
     };
   }, [isOpen]);
 

@@ -119,9 +119,9 @@ export const AddEmployee = () => {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-4 animate-fade-in pb-12">
+    <div className="w-full max-w-7xl mx-auto space-y-5 animate-fade-in pb-12">
       <div>
-        <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+        <h1 className="text-base sm:text-lg lg:text-xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
           Onboard New Staff Member
         </h1>
       </div>

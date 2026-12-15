@@ -3,8 +3,10 @@ import { Mail, Phone, MapPin, Building2, MoreVertical, Eye, Edit2, Trash2 } from
 import Badge from '../common/Badge';
 import Dropdown from '../common/Dropdown';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getCustomerStatusBadge } from '../../services/customerService';
 
 export const CustomerCard = ({ customer, onView, onEdit, onDelete }) => {
+  const statusBadge = getCustomerStatusBadge(customer.status);
   const dropdownItems = [
     { label: 'View Client Profile', icon: Eye, onClick: () => onView(customer) },
     { label: 'Edit Client', icon: Edit2, onClick: () => onEdit(customer) },
@@ -44,8 +46,8 @@ export const CustomerCard = ({ customer, onView, onEdit, onDelete }) => {
           <Badge variant={customer.plan === 'Enterprise Tier' ? 'primary' : 'neutral'} size="sm">
             {customer.plan}
           </Badge>
-          <Badge variant={customer.status === 'active' ? 'success' : 'warning'} size="sm" dot>
-            {customer.status}
+          <Badge variant={statusBadge.variant} size="sm" dot>
+            {statusBadge.label}
           </Badge>
         </div>
 

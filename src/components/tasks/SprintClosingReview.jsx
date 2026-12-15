@@ -165,7 +165,7 @@ export const SprintClosingReview = ({
     location.state?.month ||
     (sprintStartDate
       ? new Date(`${String(sprintStartDate).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', {
-          month: 'long',
+ timeZone: 'Asia/Kolkata',          month: 'long',
         })
       : 'Sprint');
 

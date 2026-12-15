@@ -99,6 +99,7 @@ const formatDateTime = (dateStr) => {
     if (isNaN(d.getTime())) return String(dateStr);
     // CHANGES
     return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
       // CHANGES
       month: 'short',
       // CHANGES

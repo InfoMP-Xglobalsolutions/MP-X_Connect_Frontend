@@ -44,5 +44,5 @@ export function formatTimeAgo(dateInput) {
   if (diffInDays === 1) return 'Yesterday';
   if (diffInDays < 7) return `${diffInDays}d ago`;
 
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString([], {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' });
 }

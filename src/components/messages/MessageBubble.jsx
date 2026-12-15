@@ -606,7 +606,7 @@ export const MessageBubble = ({
       try {
         const d = new Date(rawStart.endsWith('Z') || rawStart.includes('+') ? rawStart : `${rawStart}Z`);
         if (!isNaN(d.getTime())) {
-          scheduledTimeFormatted = d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+          scheduledTimeFormatted = d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
         }
       } catch {}
     }

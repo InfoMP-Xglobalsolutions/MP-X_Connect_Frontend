@@ -150,6 +150,7 @@ export const formatMessageTime = (dateInput) => {
     const d = new Date(isoStr);
     if (isNaN(d.getTime())) return String(dateInput);
     return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
       hour: 'numeric',
       minute: 'numeric',
       hour12: true,
@@ -169,15 +170,15 @@ export const formatConversationTime = (dateInput) => {
     const d = new Date(isoStr);
     if (isNaN(d.getTime())) return String(dateInput);
 
-    const now = new Date();
-    const isToday = d.toDateString() === now.toDateString();
-
-    const yesterday = new Date();
-    yesterday.setDate(now.getDate() - 1);
-    const isYesterday = d.toDateString() === yesterday.toDateString();
+    const dayKey = (value) => new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(value);
+    const isToday = dayKey(d) === dayKey(new Date());
+    const isYesterday = dayKey(d) === dayKey(new Date(Date.now() - 86400000));
 
     if (isToday) {
       return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
         hour: 'numeric',
         minute: 'numeric',
         hour12: true,
@@ -187,10 +188,9 @@ export const formatConversationTime = (dateInput) => {
       return 'Yesterday';
     }
     // Older messages: DD/MM/YYYY
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric',
+    }).format(d);
   } catch {
     return String(dateInput);
   }

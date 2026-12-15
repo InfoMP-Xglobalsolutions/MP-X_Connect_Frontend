@@ -6,17 +6,20 @@ import DonutChart from '../charts/DonutChart';
 const METRICS = [
   { key: 'attendance', color: '#10b981', name: 'Leave & Attendance (%)' },
   { key: 'sprint', color: '#f59e0b', name: 'Sprint Plan Velocity (%)' },
+  { key: 'projects', color: '#0ea5e9', name: 'Project Completion (%)' },
 ];
 
 export const PerformanceChart = ({ employees = [], timeframe = 'Quarterly', chartType = 'bar' }) => {
   const chartData = employees.slice(0, 8).map((emp) => {
     const attendanceScore = emp.attendance !== undefined ? emp.attendance : (emp.attendanceScore !== undefined ? emp.attendanceScore : 0);
     const sprintScore = emp.sprint !== undefined ? emp.sprint : (emp.sprintScore !== undefined ? emp.sprintScore : 0);
+    const projectScore = emp.projects !== undefined ? emp.projects : (emp.projectScore !== undefined ? emp.projectScore : 0);
 
     return {
       name: emp.name ? emp.name.split(' ')[0] : 'Staff',
       attendance: Number(attendanceScore) || 0,
       sprint: Number(sprintScore) || 0,
+      projects: Number(projectScore) || 0,
     };
   });
 

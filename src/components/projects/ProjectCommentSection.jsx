@@ -399,6 +399,7 @@ export const ProjectCommentSection = ({
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
+        timeZone: 'Asia/Kolkata',
       });
     } catch (e) {
       return String(dateStr).split('T')[0];

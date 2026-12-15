@@ -13,7 +13,7 @@ const parseDate = (value) => {
 const formatDate = (value) => {
   const date = parseDate(value);
   if (!date) return 'Not set';
-  return date.toLocaleDateString('en-CA');
+  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 };
 
 const daysBetween = (start, end) => {

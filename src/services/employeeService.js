@@ -234,16 +234,6 @@ export const employeeService = {
     try {
       invalidateEmployeeCache();
       await api.delete(`/api/employees/${encodeURIComponent(id)}`);
-      try {
-        const targetId = String(id).trim().toLowerCase();
-        const saved = JSON.parse(localStorage.getItem('mpx_employee_leaves') || '[]');
-        const filtered = saved.filter((l) => {
-          const lId = String(l.employeeId || l.employee_id || '').trim().toLowerCase();
-          return lId !== targetId;
-        });
-        localStorage.setItem('mpx_employee_leaves', JSON.stringify(filtered));
-      } catch (e) { }
-
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('mpx_attendance_updated'));
         window.dispatchEvent(new CustomEvent('mpx_leaves_updated'));
@@ -268,25 +258,14 @@ export const employeeService = {
           endDate: item.end_date ? String(item.end_date).slice(0, 10) : (item.endDate ? String(item.endDate).slice(0, 10) : ''),
           days: item.duration || item.days || 1,
           reason: item.reason || '',
+          rejectionReason: item.rejection_reason || item.rejectionReason || '',
           status: (item.status || 'Pending').toLowerCase(),
         }));
-        try {
-          localStorage.setItem('mpx_employee_leaves', JSON.stringify(apiLeaves));
-        } catch (e) { }
         return apiLeaves;
       }
     } catch (err) {
-      console.warn('getLeaves API error, using local storage fallback:', err.message);
+      console.warn('getLeaves API error:', err.message);
     }
-
-    try {
-      const savedLocal = localStorage.getItem('mpx_employee_leaves');
-      if (savedLocal) {
-        const parsed = JSON.parse(savedLocal);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) { }
-
     return [];
   },
 };

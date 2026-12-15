@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { SidebarProvider } from '../context/SidebarContext';
 import { PermissionProvider } from '../context/PermissionContext';
 import { DownloadFeedbackProvider } from '../context/DownloadFeedbackContext';
-import NotificationToast from '../components/notifications/NotificationToast';
+
+const NotificationToast = lazy(() => import('../components/notifications/NotificationToast'));
 
 /**
  * Authenticated-only context shell and live notifications overlay.
@@ -14,7 +15,9 @@ export default function AuthenticatedProviders({ children }) {
       <SidebarProvider>
         <DownloadFeedbackProvider>
           {children}
-          <NotificationToast />
+          <Suspense fallback={null}>
+            <NotificationToast />
+          </Suspense>
         </DownloadFeedbackProvider>
       </SidebarProvider>
     </PermissionProvider>

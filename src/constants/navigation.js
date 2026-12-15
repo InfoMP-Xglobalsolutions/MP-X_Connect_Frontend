@@ -32,13 +32,13 @@ export const NAVIGATION_ITEMS = [
     path: '/employees',
     icon: 'Users',
     moduleKey: 'employees',
-    roles: ['SUPER_ADMIN', 'ADMIN'],
+    roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'],
     children: [
-      { id: 'all-employees', label: 'All Employees', path: '/employees', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN'] },
-      { id: 'add-employee', label: 'Add Employee', path: '/employees/add', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'all-employees', label: 'All Employees', path: '/employees', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
+      { id: 'add-employee', label: 'Add Employee', path: '/employees/add', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
       { id: 'attendance', label: 'Attendance', path: '/employees/attendance', moduleKey: 'attendance', roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'leave', label: 'Leave Requests', path: '/employees/leave', moduleKey: 'leave', roles: ['SUPER_ADMIN', 'ADMIN'] },
-      { id: 'performance', label: 'Performance', path: '/employees/performance', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'performance', label: 'Performance', path: '/employees/performance', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
     ],
   },
   {
@@ -171,6 +171,14 @@ export const NAVIGATION_ITEMS = [
     icon: 'User',
     moduleKey: 'profile',
     roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'TL', 'HR', 'EMPLOYEE', 'VIEWER'],
+  },
+  {
+    id: 'audit-log',
+    label: 'Audit Log',
+    path: '/audit-log',
+    icon: 'FileWarning',
+    moduleKey: 'settings',
+    roles: ['SUPER_ADMIN'],
   },
   {
     id: 'settings',

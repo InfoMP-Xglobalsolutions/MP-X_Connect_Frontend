@@ -353,7 +353,7 @@ export const PinnedMessagesModal = ({
                           {msg.senderName || 'Staff Member'}
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">
-                          • {msg.timestamp || msg.createdAt ? new Date(msg.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                          • {msg.timestamp || msg.createdAt ? new Date(msg.createdAt || Date.now()).toLocaleTimeString([], {  timeZone: 'Asia/Kolkata',hour: '2-digit', minute: '2-digit' }) : ''}
                         </span>
                         {/* // CHANGES */}
                         {convName && (

@@ -79,7 +79,7 @@ export const StaffTaskDeadlines = ({
     if (dateStr === todayStr) return 'Due Today';
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return d.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' });
     } catch {
       return dateStr;
     }

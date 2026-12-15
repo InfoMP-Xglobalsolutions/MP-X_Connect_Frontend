@@ -5,7 +5,7 @@ import Loading from '../components/common/Loading';
 
 const ProtectedRouteContent = lazy(() => import('./ProtectedRouteContent'));
 
-export const ProtectedRoute = ({ allowedRoles = [], moduleKey, noLayout = false }) => {
+export const ProtectedRoute = ({ allowedRoles = [], moduleKey, noLayout = false, superAdminOnly = false }) => {
   const isAuthenticated = useSelector((state) => state.auth?.isAuthenticated);
 
   if (!isAuthenticated) {
@@ -18,6 +18,7 @@ export const ProtectedRoute = ({ allowedRoles = [], moduleKey, noLayout = false 
         allowedRoles={allowedRoles}
         moduleKey={moduleKey}
         noLayout={noLayout}
+        superAdminOnly={superAdminOnly}
       />
     </Suspense>
   );

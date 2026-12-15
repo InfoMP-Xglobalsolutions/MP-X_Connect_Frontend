@@ -8,7 +8,7 @@ import api from '../services/api';
 
 const DashboardLayout = lazy(() => import('../components/layout/DashboardLayout'));
 
-export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, noLayout = false }) {
+export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, noLayout = false, superAdminOnly = false }) {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const userRef = useRef(user);
@@ -69,6 +69,10 @@ export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, no
   }, [user?.employee_id, user?.id, user?.role, dispatch]);
 
   const userRole = (user?.role || 'EMPLOYEE').toUpperCase().trim();
+
+  if (superAdminOnly && userRole !== 'SUPER_ADMIN') {
+    return <Navigate to="/unauthorized" replace />;
+  }
 
   // Super Admin and Admin have unrestricted access everywhere
   if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {

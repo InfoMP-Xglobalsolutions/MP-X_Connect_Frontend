@@ -70,14 +70,14 @@ const getSprintWeeks = (startDate, closingDate) => {
 };
 
 const formatShortDate = (date) => date.toLocaleDateString('en-US', {
-  month: 'short',
+ timeZone: 'Asia/Kolkata',  month: 'short',
   day: 'numeric',
 });
 
 const getSprintMonth = (task) => {
   const startDate = task.sprintStartDate || task.sprint_start_date;
   if (startDate) {
-    return new Date(`${startDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'long' });
+    return new Date(`${startDate.slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'long' });
   }
 
   const duration = String(task.sprint || task.sprint_duration || '');
@@ -1091,7 +1091,7 @@ export const SprintMatrix = ({
 
     const analyticsAoa = [
       ['ACTIVE SPRINT PERFORMANCE & ANALYTICS REPORT'],
-      ['Generated On', new Date().toLocaleString()],
+      ['Generated On', new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })],
       ['Selected Sprint', labelName],
       [],
       ['1. SPRINT OVERVIEW METRICS'],
@@ -3787,10 +3787,10 @@ export const SprintMatrix = ({
                           const isSelected = commonLeaveSelectedDates.includes(dateStr);
                           const dObj = new Date(`${dateStr.slice(0, 10)}T00:00:00`);
                           const dayName = !isNaN(dObj.getTime())
-                            ? dObj.toLocaleDateString('en-US', { weekday: 'short' })
+                            ? dObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'short' })
                             : 'DAY';
                           const monthDay = !isNaN(dObj.getTime())
-                            ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', { month: 'short' })}`
+                            ? `${String(dObj.getDate()).padStart(2, '0')} ${dObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short' })}`
                             : dateStr;
 
                           return (

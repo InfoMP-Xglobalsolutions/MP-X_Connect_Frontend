@@ -663,7 +663,7 @@ export const Dashboard = () => {
               </p>
               <button
                 onClick={handleClockToggle}
-                disabled={attendanceActionLoading}
+                disabled={attendanceActionLoading || isCheckedOut}
                 className={`mt-2 text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
                   isClockedIn
                     ? 'bg-rose-500/10 text-rose-600 border-rose-500/20 hover:bg-rose-500/20'
@@ -674,6 +674,8 @@ export const Dashboard = () => {
               >
                 {attendanceActionLoading
                   ? 'Processing...'
+                  : isCheckedOut
+                  ? 'Shift Complete'
                   : isClockedIn
                   ? 'Punch Clock Out'
                   : isOnBreak
@@ -853,25 +855,31 @@ export const Dashboard = () => {
           title="Active Workforce"
           value={`${stats.totalEmployees !== undefined ? stats.totalEmployees : employees.length} Members`}
           change={stats.employeeGrowth}
-          isPositive={true}
+          changePeriod="new hires vs last month"
+          isPositive={Number(stats.employeeGrowth) >= 0}
           icon={Users}
           color="cyan"
+          onClick={() => navigate('/employees')}
         />
         <StatCard
           title="Strategic Projects"
           value={`${stats.activeProjects !== undefined ? stats.activeProjects : projects.length} Active`}
           change={stats.projectGrowth}
-          isPositive={true}
+          changePeriod="new projects vs last month"
+          isPositive={Number(stats.projectGrowth) >= 0}
           icon={FolderKanban}
           color="emerald"
+          onClick={() => navigate('/projects')}
         />
         <StatCard
           title="Enterprise Clients"
           value={`${stats.customerCount !== undefined ? stats.customerCount : customers.length} Accounts`}
           change={stats.customerGrowth}
-          isPositive={true}
+          changePeriod="new clients vs last month"
+          isPositive={Number(stats.customerGrowth) >= 0}
           icon={UserCheck}
           color="purple"
+          onClick={() => navigate('/customers')}
         />
       </div>
 

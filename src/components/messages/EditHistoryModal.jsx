@@ -90,18 +90,20 @@ function formatHistoryDateHeader(dateStr) {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return 'Today';
   const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday = d.toDateString() === yesterday.toDateString();
+  const istParts = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long',
+  }).formatToParts(d);
+  const ist = Object.fromEntries(istParts.map(({ type, value }) => [type, value]));
+  const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', dateStyle: 'short' }).format(d) === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', dateStyle: 'short' }).format(now);
+  const yesterday = new Date(now.getTime() - 86400000);
+  const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', dateStyle: 'short' }).format(d) === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', dateStyle: 'short' }).format(yesterday);
+  const dayOfMonth = ist.day;
+  const monthName = ist.month;
+  const yearStr = ist.year !== new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(now) ? ` ${ist.year}` : '';
 
-  const dayOfMonth = d.getDate();
-  const monthName = d.toLocaleString('en-US', { month: 'long' });
-  const yearStr = d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : '';
-
-  if (isToday) return `Today, ${dayOfMonth} ${monthName}${yearStr}`;
-  if (isYesterday) return `Yesterday, ${dayOfMonth} ${monthName}${yearStr}`;
-  return `${d.toLocaleString('en-US', { weekday: 'long' })}, ${dayOfMonth} ${monthName}${yearStr}`;
+  if (istToday) return `Today, ${dayOfMonth} ${monthName}${yearStr}`;
+  if (istYesterday) return `Yesterday, ${dayOfMonth} ${monthName}${yearStr}`;
+  return `${ist.weekday}, ${dayOfMonth} ${monthName}${yearStr}`;
 }
 
 /**
@@ -111,7 +113,7 @@ function formatHistoryTime(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 }
 
 export const EditHistoryModal = ({

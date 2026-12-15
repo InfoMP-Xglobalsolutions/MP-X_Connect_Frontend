@@ -429,7 +429,7 @@ export const CalendarView = ({
 
           <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight pl-1">
             {viewMode === 'day'
-              ? currentDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+              ? currentDate.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'long', day: 'numeric', year: 'numeric' })
               : `${monthNames[month]} ${year}`}
           </h2>
         </div>
@@ -723,7 +723,7 @@ export const CalendarView = ({
           {/* C. DAY VIEW (Google Calendar Style matching Image 2) */}
           {viewMode === 'day' && (() => {
             const isViewingToday = selectedDayStr === todayStr;
-            const dayOfWeekStr = currentDate.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+            const dayOfWeekStr = currentDate.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'short' }).toUpperCase();
             const dayNum = currentDate.getDate();
 
             // Separate full-day items (leaves & observances) from timed events
@@ -782,7 +782,7 @@ export const CalendarView = ({
 
                       <div className="block pl-2">
                         <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                          {currentDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                          {currentDate.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
                         </h3>
                         <p className="text-xs text-slate-400">
                           {timedEvents.length} scheduled event(s) {allDayLeaves.length > 0 ? `• ${allDayLeaves.length} approved leave(s)` : ''}
@@ -952,7 +952,7 @@ export const CalendarView = ({
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shadow-2xs" />
                       <h4 className="text-xs font-medium uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                        Meetings & Scheduled Events for {currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ({timedEvents.length})
+                        Meetings & Scheduled Events for {currentDate.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' })} ({timedEvents.length})
                       </h4>
                     </div>
                     {onAddEvent && (
@@ -1134,7 +1134,7 @@ export const CalendarView = ({
                     >
                       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                         <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
-                          {item.dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                          {item.dateObj.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
                         {item.observance && (
                           <span

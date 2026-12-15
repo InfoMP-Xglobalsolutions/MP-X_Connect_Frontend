@@ -145,8 +145,8 @@ const deriveSprintMetadata = (sprintDuration, startDateStr = '', closingDateStr 
       if (closingDateStr) {
         const end = new Date(`${closingDateStr.slice(0, 10)}T00:00:00`);
         if (!isNaN(end.getTime())) {
-          const sShort = start.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
-          const eShort = end.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+          const sShort = start.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: '2-digit' });
+          const eShort = end.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: '2-digit' });
           const durStr = String(sprintDuration || '').toLowerCase();
           if (durStr.includes('2 week') || durStr.includes('2') || durStr.includes('month')) {
             const endWeekNum = end.getMonth() === start.getMonth()

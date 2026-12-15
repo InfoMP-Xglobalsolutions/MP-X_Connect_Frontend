@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { reportClientError, reportClientRecovery } from '../utils/errorReporter';
 
 // Smart resolution of backend API URL across local testing and multi-device LAN testing
 export const resolveApiBaseUrl = () => {
@@ -26,13 +27,16 @@ export const resolveApiBaseUrl = () => {
   return envUrl || 'http://127.0.0.1:8000';
 };
 
-const hostname = window.location.hostname;
-
-const isCloudflare = hostname.endsWith('.trycloudflare.com');
-
-const API_BASE_URL = isCloudflare
-    ? import.meta.env.VITE_API_URL_CLOUDFLARE
-    : `http://${hostname}:8000`;
+const normalizeApiTimestamps = (value) => {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) {
+    return `${value.replace(' ', 'T')}Z`;
+  }
+  if (Array.isArray(value)) return value.map(normalizeApiTimestamps);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, normalizeApiTimestamps(entry)]));
+  }
+  return value;
+};
 
 const apiInstance = axios.create({
   baseURL: resolveApiBaseUrl(),
@@ -58,7 +62,20 @@ apiInstance.interceptors.request.use(
 
 // Response Interceptor
 apiInstance.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    const url = String(response.config?.url || '');
+    if (url && !url.includes('/api/audit-logs/')) {
+      const method = String(response.config?.method || 'GET').toUpperCase();
+      let path = url;
+      try {
+        path = new URL(url, resolveApiBaseUrl()).pathname;
+      } catch {
+        path = path.split('?')[0];
+      }
+      reportClientRecovery(`${method} ${path}`);
+    }
+    return normalizeApiTimestamps(response.data);
+  },
   (error) => {
     if (error.response?.status === 401) {
       sessionStorage.removeItem('mpx_auth_token');
@@ -100,6 +117,27 @@ apiInstance.interceptors.response.use(
       message = error.message;
     }
 
+    if (!String(error.config?.url || '').includes('/api/audit-logs/client-error')) {
+      const status = error.response?.status;
+      const isNetworkError = !error.response && (error.message === 'Network Error' || error.code === 'ERR_NETWORK');
+      const isOperationalHttpError = status >= 500 || status === 408 || status === 429;
+      if (isNetworkError || isOperationalHttpError) {
+      const method = String(error.config?.method || 'GET').toUpperCase();
+      let operationPath = String(error.config?.url || '');
+      try {
+        operationPath = new URL(operationPath, resolveApiBaseUrl()).pathname;
+      } catch {
+        operationPath = operationPath.split('?')[0];
+      }
+      reportClientError({
+        message: `${error.response?.status || 'Network'} ${error.config?.method?.toUpperCase() || 'API'} ${error.config?.url || ''}: ${message}`,
+        source: isNetworkError ? 'Network Error' : 'API Error',
+        requestId,
+        operation: `${method} ${operationPath}`,
+      });
+      }
+    }
+
     // Attach request ID tag to 500 or unexpected server errors for fast debugging
     if (error.response?.status >= 500 && reqTag) {
       message = `${message}${reqTag}`;
@@ -119,6 +157,10 @@ const clientCache = new Map();
 const CACHE_RULES = [
   { match: (url) => url.includes('/dashboard'), ttl: 45000 },
   { match: (url) => url.includes('/settings'), ttl: 120000 },
+  { match: (url) => url.includes('/projects'), ttl: 10000 },
+  { match: (url) => url.includes('/tasks') || url.includes('/kanban') || url.includes('/sprint'), ttl: 10000 },
+  { match: (url) => url.includes('/finance'), ttl: 10000 },
+  { match: (url) => url.includes('/events') || url.includes('/calendar'), ttl: 10000 },
   { match: (url) => url.includes('/employees') && !url.includes('/export'), ttl: 30000 },
   { match: (url) => url.includes('/customers') && !url.includes('/export'), ttl: 30000 },
   { match: (url) => url.includes('/products') && !url.includes('/export'), ttl: 30000 },
@@ -157,7 +199,8 @@ const api = {
       config?.responseType ||
       config?.paramsSerializer
     );
-    const cacheKey = `GET:${url}:${JSON.stringify(config?.params || {})}`;
+    const authScope = sessionStorage.getItem('mpx_auth_token')?.slice(-16) || 'anonymous';
+    const cacheKey = `GET:${authScope}:${url}:${JSON.stringify(config?.params || {})}`;
 
     // Return from client cache if fresh
     if (!shouldSkipCache) {

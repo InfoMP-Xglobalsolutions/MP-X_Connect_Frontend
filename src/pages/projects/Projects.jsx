@@ -4,7 +4,7 @@ import React, { useState ,useEffect } from 'react';
 import { setTasks } from '../../store/slices/taskSlice';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Download, Grid, List, Plus, Edit2, RotateCcw } from 'lucide-react';
+import { Download, Grid, List, Plus, Edit2, RotateCcw, AlertCircle, RefreshCw } from 'lucide-react';
 import ProjectCard from '../../components/projects/ProjectCard';
 
 import { projectService } from '../../services/projectService';
@@ -78,14 +78,16 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
   const [employeesList, setEmployeesList] = useState([]);
   const [projectScope, setProjectScope] = useState('All Projects');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   const handleFetchAllData = async () => {
     setIsRefreshing(true);
+    setLoadError(null);
     try {
       dispatch(resetFilters());
       setProjectScope('All Projects');
       const [projectsData, tasksData, employeesData] = await Promise.all([
-        projectService.getProjects().catch((err) => { console.error('Failed loading projects:', err); return []; }),
+        projectService.getProjects(),
         taskService.getTasks().catch((err) => { console.error('Failed loading tasks:', err); return []; }),
         employeeService.getEmployees().catch((err) => { console.error('Failed loading employees:', err); return []; }),
       ]);
@@ -97,6 +99,7 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
       if (employeesData) setEmployeesList(employeesData);
     } catch (err) {
       console.error('Failed refreshing data:', err);
+      setLoadError(err.message || 'Failed to load projects');
     } finally {
       setIsRefreshing(false);
     }
@@ -107,12 +110,13 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
     const fetchInitialData = async () => {
       try {
         const [projectsData, tasksData, employeesData] = await Promise.all([
-          projectService.getProjects().catch((err) => { console.error('Failed loading projects:', err); return []; }),
+          projectService.getProjects(),
           taskService.getTasks().catch((err) => { console.error('Failed loading tasks:', err); return []; }),
           employeeService.getEmployees().catch((err) => { console.error('Failed loading employees:', err); return []; }),
         ]);
 
         if (isMounted) {
+          setLoadError(null);
           dispatch(setProjects(projectsData || []));
           setUserTasks(tasksData || []);
           dispatch(setTasks(tasksData || []));
@@ -120,6 +124,9 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
         }
       } catch (error) {
         console.error('Failed loading project initial data:', error);
+        if (isMounted) {
+          setLoadError(error.message || 'Failed to load projects');
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -407,6 +414,7 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
   };
 
   const handleExportPDF = async () => {
+    if (filteredProjects.length === 0) return;
     try {
       const logoUrl = await getLogoDataUrl();
       await exportOverallReportPDF(
@@ -438,18 +446,18 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
 
 
       {/* Filters & Actions Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         {/* Left: Filters */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           <SearchBar
             size="sm"
             value={searchQuery}
             onChange={(val) => dispatch(setSearchQuery(val))}
             placeholder="Search projects, sponsors..."
-            className="w-full sm:w-40 md:w-44 min-w-[130px] shrink-0"
+            className="w-full sm:w-52 md:w-60 min-w-[180px] shrink-0"
           />
 
-          <div className="w-full sm:w-28 md:w-32 shrink-0">
+          <div className="w-full sm:w-36 shrink-0">
             <Select
               value={filterStatus}
               onChange={(e) => dispatch(setFilterStatus(e.target.value))}
@@ -458,7 +466,7 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
             />
           </div>
 
-          <div className="w-full sm:w-24 md:w-28 shrink-0">
+          <div className="w-full sm:w-40 shrink-0">
             <Select
               value={filterPriority}
               onChange={(e) => dispatch(setFilterPriority(e.target.value))}
@@ -468,7 +476,7 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
           </div>
 
           {isAdmin && (
-            <div className="w-full sm:w-32 md:w-36 shrink-0">
+            <div className="w-full sm:w-44 shrink-0">
               <Select
                 value={filterProjectType === 'All' || !filterProjectType ? 'All Project Types' : filterProjectType}
                 onChange={(e) => dispatch(setFilterProjectType(e.target.value === 'All Project Types' ? 'All' : e.target.value))}
@@ -524,6 +532,7 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
             size="sm"
             icon={Download}
             onClick={handleExportPDF}
+            disabled={filteredProjects.length === 0}
             title="Export PDF"
             aria-label="Export PDF"
             className="rounded-xl h-9 px-2.5"
@@ -531,12 +540,38 @@ export const Projects = ({ initialViewMode = 'grid' }) => {
         </div>
       </div>
 
+      {loadError && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{loadError}</span>
+          </div>
+          <Button variant="outline" size="xs" icon={RefreshCw} onClick={handleFetchAllData} isLoading={isRefreshing}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       {/* Main Content View Switcher */}
       {paginatedData.length === 0 ? (
         <EmptyState
           icon={Grid}
           title="No projects found"
           description="There are no projects matching your current filters or assignment scope."
+          actionLabel={
+            searchQuery || (filterStatus !== 'All' && filterStatus !== 'All Statuses') || (filterPriority !== 'All' && filterPriority !== 'All Priorities') || (filterProjectType && filterProjectType !== 'All' && filterProjectType !== 'All Project Types')
+              ? 'Reset Filters'
+              : isAdmin
+              ? 'Create Project'
+              : undefined
+          }
+          onAction={
+            searchQuery || (filterStatus !== 'All' && filterStatus !== 'All Statuses') || (filterPriority !== 'All' && filterPriority !== 'All Priorities') || (filterProjectType && filterProjectType !== 'All' && filterProjectType !== 'All Project Types')
+              ? handleFetchAllData
+              : isAdmin
+              ? () => setIsCreateModalOpen(true)
+              : undefined
+          }
         />
       ) : viewMode === 'table' ? (
         <div className="space-y-4">

@@ -289,7 +289,11 @@ export const CustomerForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       newErrors.name = 'Company / Client Name is required.';
     }
 
-    if (!formData.industry?.trim()) {
+    if (isOtherIndustry) {
+      if (!customIndustry.trim()) {
+        newErrors.industry = 'Please specify the industry vertical.';
+      }
+    } else if (!formData.industry?.trim() || formData.industry.trim() === 'Other') {
       newErrors.industry = 'Industry Vertical is required.';
     }
 

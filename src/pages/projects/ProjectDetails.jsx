@@ -8950,7 +8950,7 @@ export const ProjectDetails = () => {
 
 
 
-                                          return isNaN(d.getTime()) ? String(comment.updated_at || comment.created_at || comment.date).slice(0, 10) : d.toLocaleDateString();
+                                          return isNaN(d.getTime()) ? String(comment.updated_at || comment.created_at || comment.date).slice(0, 10) : d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
 
 
 

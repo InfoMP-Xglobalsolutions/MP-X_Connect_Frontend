@@ -143,7 +143,7 @@ export async function downloadExcel(data, filename = 'export.xlsx', sheetName = 
 
   const keys = Object.keys(data[0] || {});
 
-  const nowStr = new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const nowStr = new Date().toLocaleDateString([], {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric', year: 'numeric' });
 
   const letterhead = [
 
@@ -213,7 +213,7 @@ export async function downloadAoaExcel(aoaData, filename = 'report.xlsx', sheetN
 
   const XLSX = await import('xlsx');
 
-  const nowStr = new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const nowStr = new Date().toLocaleDateString([], {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric', year: 'numeric' });
 
   const letterhead = [
 
@@ -1635,7 +1635,7 @@ export async function downloadLetterpadExcel({
 
     // Row 7: Report Metadata
 
-    [`Generated Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}  |  Total Workforce: ${data.length} Employees`],
+    [`Generated Date: ${new Date().toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',year: 'numeric', month: 'short', day: 'numeric' })}  |  Total Workforce: ${data.length} Employees`],
 
     // Row 8: Empty space
 
@@ -3294,9 +3294,9 @@ export function formatDateAndDay(dateStr) {
 
   if (isNaN(date.getTime())) return dateStr;
 
-  const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+  const dayName = date.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',weekday: 'short' });
 
-  const monthDay = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const monthDay = date.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' });
 
   return `${dayName} ${monthDay}`;
 
@@ -3372,7 +3372,7 @@ export function formatLeaveDateShort(dateStr) {
 
   if (isNaN(date.getTime())) return `(${dateStr})`;
 
-  const monthDay = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const monthDay = date.toLocaleDateString('en-US', {  timeZone: 'Asia/Kolkata',month: 'short', day: 'numeric' });
 
   return `(${monthDay})`;
 

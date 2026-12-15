@@ -224,31 +224,6 @@ export const Calendar = () => {
       }
     });
 
-    // 2. Local storage leaves (merge with priority to approved status)
-    try {
-      const savedLocal = localStorage.getItem('mpx_employee_leaves');
-      if (savedLocal) {
-        const localLeaves = JSON.parse(savedLocal);
-        if (Array.isArray(localLeaves)) {
-          localLeaves.forEach((l) => {
-            const key = String(l.id || l.leave_id || `${l.employeeName}_${l.startDate}`);
-            const existing = leavesMap.get(key);
-            if (!existing) {
-              leavesMap.set(key, l);
-            } else {
-              const isLocApproved = String(l.status || '').toLowerCase() === 'approved';
-              const isApiApproved = String(existing.status || '').toLowerCase() === 'approved';
-              leavesMap.set(key, {
-                ...existing,
-                ...l,
-                status: (isLocApproved || isApiApproved) ? 'approved' : (l.status || existing.status),
-              });
-            }
-          });
-        }
-      }
-    } catch (e) {}
-
     const allLeaves = Array.from(leavesMap.values());
 
     // Only approved status leaves from employee leave request page ("only leave request approved status leave show here")

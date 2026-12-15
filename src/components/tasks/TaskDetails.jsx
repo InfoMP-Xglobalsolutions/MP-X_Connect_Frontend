@@ -1640,7 +1640,7 @@ export const TaskDetails = ({
 
                       const d = new Date(task.created_at);
 
-                      return isNaN(d.getTime()) ? String(task.created_at).slice(0, 10) : d.toLocaleDateString();
+                      return isNaN(d.getTime()) ? String(task.created_at).slice(0, 10) : d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
 
                     })()}
 

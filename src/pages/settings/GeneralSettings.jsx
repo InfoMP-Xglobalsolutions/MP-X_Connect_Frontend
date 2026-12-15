@@ -9,7 +9,7 @@ export const GeneralSettings = () => {
   const dispatch = useDispatch();
   const preferences = useSelector((state) => state.user.preferences);
   const [appName, setAppName] = useState('MP-X | Connect');
-  const [timezone, setTimezone] = useState(preferences.timezone);
+  const [timezone] = useState('Asia/Kolkata (IST)');
   const [currency, setCurrency] = useState(preferences.currency);
   const [domain, setDomain] = useState('mp-xglobal.com');
   const [dateFormat, setDateFormat] = useState('DD/MM/YYYY');
@@ -53,16 +53,8 @@ export const GeneralSettings = () => {
         <Select
           label="Default Timezone"
           value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          options={[
-            'Asia/Kolkata (IST)',
-            'America/Los_Angeles (PST)',
-            'America/New_York (EST)',
-            'Europe/London (GMT)',
-            'Europe/Berlin (CET)',
-            'Asia/Singapore (SGT)',
-            'Asia/Dubai (GST)',
-          ]}
+          disabled
+          options={['Asia/Kolkata (IST)']}
         />
         <Input
           label="Support Contact Email"

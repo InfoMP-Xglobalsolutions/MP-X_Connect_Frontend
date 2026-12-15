@@ -348,6 +348,7 @@ export const Navbar = () => {
   const isAdminRoute = location.pathname.startsWith('/admin');
   const showPunchButtons = user && !isAdminRole && !isAdminRoute;
   const isDashboardPage = location.pathname === '/' || location.pathname === '/dashboard';
+  const shiftCompletedToday = Boolean(myTodayRecord?.checkOut || myTodayRecord?.check_out);
 
   const handleAttendanceAction = async (endpoint, label, payload = {}) => {
     try {
@@ -789,14 +790,16 @@ export const Navbar = () => {
             <button
               type="button"
               onClick={() => handleAttendanceAction('check-in', 'Check-In')}
-              disabled={attendanceLoading || Boolean(myUnclosedRecord)}
+              disabled={attendanceLoading || Boolean(myUnclosedRecord) || shiftCompletedToday}
               className={cn(
                 "inline-flex items-center justify-center font-medium text-xs bg-white/10 border border-white/15 text-white shadow-sm transition-all hover:bg-white/20 hover:border-white/25 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl",
                 myUnclosedRecord && "bg-emerald-500/20 border-emerald-400/40 text-emerald-200",
                 isDashboardPage ? "gap-2 px-3 py-1.5" : "p-2"
               )}
               title={
-                myUnclosedRecord
+                shiftCompletedToday
+                  ? 'Your attendance shift is already complete today'
+                  : myUnclosedRecord
                   ? (myUnclosedRecord.date !== todayStr
                       ? `Please check out previous shift (${myUnclosedRecord.date}) first`
                       : 'Currently checked in')

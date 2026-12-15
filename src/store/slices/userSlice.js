@@ -26,7 +26,7 @@ const userSlice = createSlice({
   initialState,
   reducers: {
     updatePreferences: (state, action) => {
-      state.preferences = { ...state.preferences, ...action.payload };
+      state.preferences = { ...state.preferences, ...action.payload, timezone: 'Asia/Kolkata (IST)' };
     },
     toggleIntegration: (state, action) => {
       const integration = state.systemIntegrations.find(i => i.id === action.payload);

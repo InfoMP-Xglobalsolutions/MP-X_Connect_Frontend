@@ -285,6 +285,7 @@ export const TaskCommentSection = ({
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
+        timeZone: 'Asia/Kolkata',
       });
     } catch {
       return String(dateStr).split('T')[0];

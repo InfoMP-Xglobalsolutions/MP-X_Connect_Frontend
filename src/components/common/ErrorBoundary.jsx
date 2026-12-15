@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw, X } from 'lucide-react';
+import { reportClientError, reportClientRecovery } from '../../utils/errorReporter';
 
 export const formatErrorDetails = (error) => {
   if (!error) return 'Unknown error occurred.';
@@ -28,24 +29,42 @@ export const formatErrorDetails = (error) => {
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null, errorInfo: null };
+    this.state = { hasError: false, error: null, errorInfo: null, resetKey: props.resetKey, children: props.children };
   }
 
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error, errorInfo) {
-    this.setState({ errorInfo });
-    const formatted = formatErrorDetails(error);
-    console.error('ErrorBoundary caught a render error:', formatted, error, errorInfo);
+  static getDerivedStateFromProps(props, state) {
+    const shouldReset = state.hasError && (
+      state.resetKey !== props.resetKey || state.children !== props.children
+    );
+    if (shouldReset || state.resetKey !== props.resetKey || state.children !== props.children) {
+      return {
+        ...(shouldReset ? { hasError: false, error: null, errorInfo: null } : {}),
+        resetKey: props.resetKey,
+        children: props.children,
+      };
+    }
+    return null;
   }
 
-  componentDidUpdate(prevProps) {
-    if (this.state.hasError) {
-      if (prevProps.resetKey !== this.props.resetKey || prevProps.children !== this.props.children) {
-        this.setState({ hasError: false, error: null, errorInfo: null });
+  componentDidCatch(error, errorInfo) {
+    this.setState({ errorInfo });
+    this.lastErrorPage = `${window.location.pathname}${window.location.hash}`.slice(0, 300);
+    const formatted = formatErrorDetails(error);
+    console.error('ErrorBoundary caught a render error:', formatted, error, errorInfo);
+    reportClientError({ message: error?.message || formatted, stack: `${error?.stack || ''}\n${errorInfo?.componentStack || ''}`, source: 'React Error' });
+  }
+
+  componentDidUpdate(_prevProps, prevState) {
+    if (prevState?.hasError && !this.state.hasError && this.lastErrorPage) {
+      const currentPage = `${window.location.pathname}${window.location.hash}`.slice(0, 300);
+      if (currentPage === this.lastErrorPage) {
+        reportClientRecovery(null, currentPage);
       }
+      this.lastErrorPage = null;
     }
   }
 

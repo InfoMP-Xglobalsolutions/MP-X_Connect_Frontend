@@ -1,8 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
-  CalendarCheck,
   CalendarDays,
   Clock,
   CheckCircle2,
@@ -19,6 +18,15 @@ import {
   Check,
   X
 } from 'lucide-react';
+
+const getLocalDateString = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getLocalMonthString = (date = new Date()) => getLocalDateString(date).slice(0, 7);
 
 import Badge from '../../components/common/Badge';
 import Avatar from '../../components/common/Avatar';
@@ -43,7 +51,8 @@ export const Attendance = () => {
 
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [actionError, setActionError] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(getLocalMonthString);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('all');
   const [isEmployeeDropdownOpen, setIsEmployeeDropdownOpen] = useState(false);
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
@@ -54,10 +63,9 @@ export const Attendance = () => {
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [governmentHolidays, setGovernmentHolidays] = useState([]);
   const [overtimeRequests, setOvertimeRequests] = useState([]);
-  const [overtimeDate, setOvertimeDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [overtimeDate, setOvertimeDate] = useState(getLocalDateString);
   const [overtimeHours, setOvertimeHours] = useState('2.0');
   const [overtimeWork, setOvertimeWork] = useState('');
-  const [overtimeMessage, setOvertimeMessage] = useState('');
   const [isOvertimeModalOpen, setIsOvertimeModalOpen] = useState(false);
   const [submittingOvertime, setSubmittingOvertime] = useState(false);
   const [overtimeSuccess, setOvertimeSuccess] = useState(null);
@@ -95,25 +103,6 @@ export const Attendance = () => {
   const location = useLocation();
 
   useEffect(() => {
-    fetchAttendance();
-    fetchMonthlySources();
-    fetchOvertimeRequests();
-
-    const handleRefetch = () => {
-      fetchAttendance();
-      fetchMonthlySources();
-      fetchOvertimeRequests();
-    };
-
-    window.addEventListener('mpx_attendance_updated', handleRefetch);
-    window.addEventListener('mpx_leaves_updated', handleRefetch);
-    return () => {
-      window.removeEventListener('mpx_attendance_updated', handleRefetch);
-      window.removeEventListener('mpx_leaves_updated', handleRefetch);
-    };
-  }, []);
-
-  useEffect(() => {
     if (location.hash === '#overtime') {
       const timer = setTimeout(() => {
         const el = document.getElementById('overtime');
@@ -126,10 +115,14 @@ export const Attendance = () => {
   }, [location.hash, overtimeRequests.length]);
 
   useEffect(() => {
-    const year = (selectedMonth === 'all' ? new Date().toISOString() : selectedMonth).slice(0, 4);
+    const year = (selectedMonth === 'all' ? getLocalDateString() : selectedMonth).slice(0, 4);
     api.get(`/api/events/holidays/${year}`)
-      .then((data) => setGovernmentHolidays(Array.isArray(data) ? data : []))
-      .catch((error) => console.error('Fetch government holidays error:', error));
+      .then((data) => {
+        setGovernmentHolidays(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.error('Fetch government holidays error:', error);
+      });
   }, [selectedMonth]);
 
   useEffect(() => {
@@ -163,7 +156,7 @@ export const Attendance = () => {
     };
   }, [isEmployeeDropdownOpen]);
 
-  const isSuperAdminEmployee = (emp) => {
+  const isSuperAdminEmployee = useCallback((emp) => {
     if (!emp) return false;
     const eid = String(emp.employee_id || emp.employeeId || emp.id || emp.empId || '').trim().toLowerCase();
     const role = String(emp.job_role || emp.role || '').toUpperCase();
@@ -173,32 +166,39 @@ export const Attendance = () => {
       role.includes('SUPER') ||
       email === 'admin@mpx.com'
     );
-  };
+  }, []);
 
-  const fetchMonthlySources = async () => {
-    try {
-      const [employeeData, leaveData] = await Promise.all([
+  const fetchMonthlySources = useCallback(async () => {
+    const [employeeResult, leaveResult] = await Promise.allSettled([
         api.get('/api/employees/'),
         api.get('/api/employees/leave/'),
-      ]);
+    ]);
+
+    if (employeeResult.status === 'fulfilled') {
+      const employeeData = employeeResult.value;
       const validEmps = (Array.isArray(employeeData) ? employeeData : []).filter(emp => !isSuperAdminEmployee(emp));
       setDirectoryEmployees(validEmps);
-      setLeaveRequests(Array.isArray(leaveData) ? leaveData : []);
-    } catch (error) {
-      console.error('Fetch monthly attendance sources error:', error);
+    } else {
+      console.error('Fetch attendance employees error:', employeeResult.reason);
     }
-  };
 
-  const fetchOvertimeRequests = async () => {
+    if (leaveResult.status === 'fulfilled') {
+      setLeaveRequests(Array.isArray(leaveResult.value) ? leaveResult.value : []);
+    } else {
+      console.error('Fetch attendance leave records error:', leaveResult.reason);
+    }
+  }, [isSuperAdminEmployee]);
+
+  const fetchOvertimeRequests = useCallback(async () => {
     try {
       const data = await api.get('/api/employees/overtime/');
       setOvertimeRequests(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Fetch overtime requests error:', error);
     }
-  };
+  }, []);
 
-  const fetchAttendance = async () => {
+  const fetchAttendance = useCallback(async () => {
     try {
       setLoading(true);
       if (!sessionStorage.getItem('mpx_auth_token')) {
@@ -229,17 +229,28 @@ export const Attendance = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [dispatch]);
 
-  const getLocalDateStr = () => {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  useEffect(() => {
+    fetchAttendance();
+    fetchMonthlySources();
+    fetchOvertimeRequests();
 
-  const todayStr = getLocalDateStr();
+    const handleRefetch = () => {
+      fetchAttendance();
+      fetchMonthlySources();
+      fetchOvertimeRequests();
+    };
+
+    window.addEventListener('mpx_attendance_updated', handleRefetch);
+    window.addEventListener('mpx_leaves_updated', handleRefetch);
+    return () => {
+      window.removeEventListener('mpx_attendance_updated', handleRefetch);
+      window.removeEventListener('mpx_leaves_updated', handleRefetch);
+    };
+  }, [fetchAttendance, fetchMonthlySources, fetchOvertimeRequests]);
+
+  const todayStr = getLocalDateString();
   const loggedUserEmpId = String(authUser?.employee_id || authUser?.empId || authUser?.id || authUser?.username || '').trim().toLowerCase();
 
   const myTodayRecord = attendance.find((a) => {
@@ -248,18 +259,28 @@ export const Attendance = () => {
     const matchesUser = aEmpId === loggedUserEmpId || (authUser?.employee_id && aEmpId === String(authUser.employee_id).trim().toLowerCase());
     return matchesUser && aDate === todayStr;
   }) || null;
+  const myUnclosedShift = attendance
+    .filter((record) => {
+      const employeeId = String(record.employeeId || record.employee_id || '').trim().toLowerCase();
+      return employeeId === loggedUserEmpId && Boolean(record.checkIn || record.check_in) && !(record.checkOut || record.check_out);
+    })
+    .sort((a, b) => String(b.date || b.attendance_date || '').localeCompare(String(a.date || a.attendance_date || '')))[0] || null;
+  const hasPreviousUnclosedShift = Boolean(
+    myUnclosedShift && String(myUnclosedShift.date || myUnclosedShift.attendance_date || '').slice(0, 10) < todayStr
+  );
 
   const handleAction = async (endpoint, label) => {
     try {
       setLoading(true);
       setActionMessage('');
+      setActionError('');
 
       if (!sessionStorage.getItem('mpx_auth_token')) {
         throw new Error('Not authenticated. Please login again.');
       }
 
       const res = await api.post(`/api/employees/attendance/${endpoint}`);
-      const item = res.attendance;
+      const item = res?.attendance;
 
       if (item) {
         const mapped = {
@@ -303,12 +324,11 @@ export const Attendance = () => {
       }
 
       setActionMessage(res.message || `${label} recorded successfully!`);
-      fetchAttendance();
-      // CHANGES
+      // Refresh this page and other attendance consumers from the shared event.
       window.dispatchEvent(new CustomEvent('mpx_attendance_updated'));
     } catch (error) {
       console.error(`${label} error:`, error);
-      alert(error.message || `Failed to process ${label}`);
+      setActionError(error.message || `Failed to process ${label}`);
     } finally {
       setLoading(false);
     }
@@ -493,7 +513,6 @@ ${reviewerName}`;
     }
     try {
       setSubmittingOvertime(true);
-      setOvertimeMessage('');
       const response = await api.post('/api/employees/overtime/', {
         work_date: overtimeDate,
         reason: overtimeWork.trim(),
@@ -501,7 +520,7 @@ ${reviewerName}`;
       });
       setOvertimeRequests((previous) => [response, ...previous]);
 
-      // Directly open Zoho Mail pre-filled with request details
+      // Open the user's configured mail client with a pre-filled request message.
       try {
         triggerOvertimeRequestMail({
           work_date: overtimeDate,
@@ -522,13 +541,11 @@ ${reviewerName}`;
       setOvertimeWork('');
       setOvertimeHours('2.0');
       setOvertimeError('');
-      setOvertimeMessage('Overtime request recorded! Opening Zoho Mail to dispatch your request email.');
       setIsOvertimeModalOpen(false);
       setOvertimeSuccess(submittedOT);
     } catch (error) {
       console.error('Submit overtime request error:', error);
       const errMsg = error.message || 'Unable to submit overtime request.';
-      setOvertimeMessage(errMsg);
       setOvertimeError(errMsg);
     } finally {
       setSubmittingOvertime(false);
@@ -591,12 +608,12 @@ ${reviewerName}`;
     return isAdminReviewer;
   };
 
-  const activeMonthStr = (!selectedMonth || selectedMonth === 'all') ? new Date().toISOString().slice(0, 7) : selectedMonth;
+  const activeMonthStr = (!selectedMonth || selectedMonth === 'all') ? getLocalMonthString() : selectedMonth;
   const monthStart = new Date(`${activeMonthStr}-01T00:00:00`);
   const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
   const monthDates = Array.from({ length: monthEnd.getDate() }, (_, index) => {
     const date = new Date(monthStart.getFullYear(), monthStart.getMonth(), index + 1);
-    return date.toISOString().slice(0, 10);
+    return getLocalDateString(date);
   });
   const holidayDates = new Set(
     governmentHolidays.map((holiday) => holiday.holiday_date || holiday.date)
@@ -770,17 +787,38 @@ ${reviewerName}`;
   });
 
   const getAttendanceRecordStatus = (rec) => {
-    const isAway = !rec.checkOut && (rec.status === 'Away' || (rec.breakStatus && rec.breakStatus !== 'None'));
+    const status = String(rec.status || '').trim().toLowerCase();
+    const breakStatus = String(rec.breakStatus || rec.break_status || '').trim().toLowerCase();
+    const hasCheckedOut = Boolean(rec.checkOut || rec.check_out);
+    const isAway = !hasCheckedOut && (status === 'away' || (breakStatus && !['none', '-'].includes(breakStatus)));
     if (isAway) return 'away';
-    const isActive = !rec.checkOut && (rec.status === 'Active' || rec.status === 'Present' || (rec.checkIn && !isAway));
+    const isActive = !hasCheckedOut && (['active', 'present'].includes(status) || ((rec.checkIn || rec.check_in) && !isAway));
     if (isActive) return 'active';
-    if (rec.checkOut || rec.status?.toLowerCase() === 'checked out') return 'checked_out';
+    if (hasCheckedOut || status === 'checked out') return 'checked_out';
     return 'other';
   };
 
-  const presentCount = filteredAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'active').length;
-  const awayCount = filteredAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'away').length;
-  const checkedOutCount = filteredAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'checked_out').length;
+  const todayAttendance = attendance.filter((rec) => {
+    const recDate = String(rec.date || rec.attendance_date || '').slice(0, 10);
+    if (recDate !== todayStr) return false;
+
+    const employeeId = String(rec.employeeId || rec.employee_id || '').trim().toLowerCase();
+    const employeeName = String(rec.name || rec.employee_name || '').trim().toLowerCase();
+    if (allMonthlyEmployees.length > 0 && !validEmployeeIds.has(employeeId) && !validEmployeeNames.has(employeeName)) return false;
+    if (isAdmin && selectedEmployeeId !== 'all' && employeeId !== String(selectedEmployeeId).trim().toLowerCase()) return false;
+    if (!isAdmin && loggedUserEmpId && employeeId !== loggedUserEmpId) return false;
+    return true;
+  });
+  const presentCount = todayAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'active').length;
+  const awayCount = todayAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'away').length;
+  const checkedOutCount = todayAttendance.filter((rec) => getAttendanceRecordStatus(rec) === 'checked_out').length;
+  const myBreakStatus = String(myTodayRecord?.breakStatus || myTodayRecord?.break_status || '').trim().toLowerCase();
+  const isOnMyBreak = Boolean(myTodayRecord && (
+    myBreakStatus && !['none', '-'].includes(myBreakStatus)
+      || String(myTodayRecord.status || '').toLowerCase() === 'away'
+  ));
+  const hasCheckedInToday = Boolean(myTodayRecord?.checkIn || myTodayRecord?.check_in);
+  const hasCheckedOutToday = Boolean(myTodayRecord?.checkOut || myTodayRecord?.check_out);
 
   const filteredOvertimeRequests = overtimeRequests.filter((req) => {
     // Only display overtime requests for existing employees in directory
@@ -872,6 +910,61 @@ ${reviewerName}`;
           <span>{actionMessage}</span>
         </div>
       )}
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+      {canPerformAttendanceActions && (
+        <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Today&apos;s Attendance</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {hasPreviousUnclosedShift
+                ? `Unfinished shift from ${String(myUnclosedShift.date || myUnclosedShift.attendance_date).slice(0, 10)}. Check out before starting today.`
+                : hasCheckedOutToday
+                ? `Shift completed${myTodayRecord?.checkOut ? ` at ${myTodayRecord.checkOut}` : ''}.`
+                : isOnMyBreak
+                  ? `On break${myTodayRecord?.breakStatus && myTodayRecord.breakStatus !== 'None' ? ` (${myTodayRecord.breakStatus})` : ''}.`
+                  : hasCheckedInToday
+                    ? `Checked in${myTodayRecord?.checkIn ? ` at ${myTodayRecord.checkIn}` : ''}.`
+                    : 'You have not checked in today.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPreviousUnclosedShift ? (
+              <Button variant="danger" size="sm" icon={LogOut} disabled={loading} onClick={() => handleAction('check-out', 'Previous Shift Check-Out')}>
+                Check Out Previous Shift
+              </Button>
+            ) : !hasCheckedInToday ? (
+              <Button variant="success" size="sm" icon={LogIn} disabled={loading} onClick={() => handleAction('check-in', 'Check-In')}>
+                Check In
+              </Button>
+            ) : hasCheckedOutToday ? (
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Shift complete
+              </span>
+            ) : isOnMyBreak ? (
+              <Button variant="outline" size="sm" icon={Check} disabled={loading} onClick={() => handleAction('break', 'End Break')}>
+                End Break
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" icon={Coffee} disabled={loading} onClick={() => handleAction('short-break', 'Short Break')}>
+                  Short Break
+                </Button>
+                <Button variant="outline" size="sm" icon={Utensils} disabled={loading} onClick={() => handleAction('meal-break', 'Meal Break')}>
+                  Meal Break
+                </Button>
+                <Button variant="danger" size="sm" icon={LogOut} disabled={loading} onClick={() => handleAction('check-out', 'Check-Out')}>
+                  Check Out
+                </Button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Current Status Display - Light background for employee/manager/hr/tl */}
       {canPerformAttendanceActions && myTodayRecord && (
@@ -907,12 +1000,12 @@ ${reviewerName}`;
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Active Present */}
         <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+          <div className="w-8 h-8 shrink-0 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
             <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
           </div>
           <div>
             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">
-              Active Employees
+              On Duty Today
             </span>
             <span className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
               {presentCount} On Duty
@@ -922,27 +1015,27 @@ ${reviewerName}`;
 
         {/* Away */}
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
+          <div className="w-8 h-8 shrink-0 flex items-center justify-center text-amber-600 dark:text-amber-400">
             <Clock className="w-5 h-5" />
           </div>
           <div>
             <span className="text-xs text-amber-600 dark:text-amber-400 font-semibold block">
-              Away / On Break
+              On Break Today
             </span>
             <span className="text-xl font-extrabold text-amber-700 dark:text-amber-300">
-              {awayCount} Away Symbol
+              {awayCount} Away
             </span>
           </div>
         </div>
 
         {/* Checked Out / Shift Ended */}
         <div className="p-4 rounded-2xl bg-slate-500/10 border border-slate-500/20 flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-slate-500/20 text-slate-600 dark:text-slate-400">
+          <div className="w-8 h-8 shrink-0 flex items-center justify-center text-slate-600 dark:text-slate-400">
             <Users className="w-5 h-5" />
           </div>
           <div>
             <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold block">
-              Completed Shifts
+              Shifts Completed Today
             </span>
             <span className="text-xl font-extrabold text-slate-700 dark:text-slate-300">
               {checkedOutCount} Checked Out
@@ -1244,7 +1337,7 @@ ${reviewerName}`;
                     <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100">
                       {rec.hoursWorked ? `${rec.hoursWorked} hrs` : '-'}
                       {earnedOT > 0 && <span className="ml-2 text-amber-600">+{earnedOT.toFixed(2)} OT</span>}
-                      {unapprovedBalance > 0 && actualOT <= 16 && (
+                      {unapprovedBalance > 0 && (
                         <span
                           className="ml-2 text-[10px] font-semibold text-rose-500"
                           title="Extended hours exceed approved OT. Please raise a request for the balance hours with reason."
@@ -1429,13 +1522,13 @@ ${reviewerName}`;
         </div>
       </div>
 
-      {/* Apply Overtime Modal (Only available for Non-Admin employees, managers, TLs) */}
+      {/* Apply Overtime Modal (available to employees, managers, TLs, and HR) */}
       {canRequestOvertime && (
-        <Modal
+      <Modal
           isOpen={isOvertimeModalOpen}
           onClose={() => { setOvertimeError(''); setIsOvertimeModalOpen(false); }}
           title="Apply for Overtime Request"
-          subtitle="Submit an overtime request before performing overtime work. Manager, Team Lead (TL), and Admin all have access to approve it."
+          subtitle="Submit before working overtime. Employee requests can be reviewed by management; management requests require Admin approval."
           maxWidth="max-w-lg"
         >
           <form onSubmit={submitOvertimeRequest} className="space-y-4">
@@ -1453,7 +1546,7 @@ ${reviewerName}`;
               <input
                 type="date"
                 required
-                min={new Date().toISOString().split('T')[0]}
+                min={getLocalDateString()}
                 value={overtimeDate}
                 onChange={(e) => setOvertimeDate(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500"

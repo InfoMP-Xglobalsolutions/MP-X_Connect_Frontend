@@ -3,9 +3,11 @@ import { Mail, Phone, MapPin, Building2, Calendar, IndianRupee, Activity } from 
 import Badge from '../common/Badge';
 import Button from '../common/Button';
 import { formatCurrency } from '../../utils/formatCurrency';
+import { getCustomerStatusBadge } from '../../services/customerService';
 
 export const CustomerProfile = ({ customer, onEdit, onClose }) => {
   if (!customer) return null;
+  const statusBadge = getCustomerStatusBadge(customer.status);
 
   return (
     <div className="space-y-6">
@@ -24,8 +26,8 @@ export const CustomerProfile = ({ customer, onEdit, onClose }) => {
               <Badge variant={customer.plan === 'Enterprise Tier' ? 'primary' : 'neutral'} size="md">
                 {customer.plan}
               </Badge>
-              <Badge variant={customer.status === 'active' ? 'success' : 'warning'} size="md" dot>
-                {customer.status}
+              <Badge variant={statusBadge.variant} size="md" dot>
+                {statusBadge.label}
               </Badge>
             </div>
           </div>
