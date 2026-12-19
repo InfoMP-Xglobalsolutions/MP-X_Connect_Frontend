@@ -19,6 +19,7 @@ const AIInsights = lazy(() => import('../pages/dashboard/AIInsights'));
 
 // Employee Pages
 const Employees = lazy(() => import('../pages/employees/Employees'));
+const AdminPanel = lazy(() => import('../pages/employees/AdminPanel'));
 const AddEmployee = lazy(() => import('../pages/employees/AddEmployee'));
 const EmployeeRequests = lazy(() => import('../pages/employees/EmployeeRequests'));
 const EmployeeDetails = lazy(() => import('../pages/employees/EmployeeDetails'));
@@ -211,6 +212,10 @@ export const AppRoutes = () => {
         <Route path="/employees/:id" element={<EmployeeDetails />} />
         <Route path="/employees/:id/edit" element={<Employees />} />
         <Route path="/employees/edit/:id" element={<Employees />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} moduleKey="employees" superAdminOnly />}>
+        <Route path="/employees/admin-panel" element={<AdminPanel />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} moduleKey="employees" />}>

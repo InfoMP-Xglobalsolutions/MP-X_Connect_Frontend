@@ -125,8 +125,9 @@ export const AddEmployee = () => {
   };
 
   const handleCloseModal = () => {
+    const createdAdmin = userRole === 'SUPER_ADMIN' && String(createdEmployee?.role || '').toUpperCase() === 'ADMIN';
     setCreatedEmployee(null);
-    navigate('/employees');
+    navigate(createdAdmin ? '/employees/admin-panel' : '/employees');
   };
 
   return (

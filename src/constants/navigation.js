@@ -35,6 +35,7 @@ export const NAVIGATION_ITEMS = [
     roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'],
     children: [
       { id: 'all-employees', label: 'All Employees', path: '/employees', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
+      { id: 'admin-panel', label: 'Admin Panel', path: '/employees/admin-panel', moduleKey: 'employees', roles: ['SUPER_ADMIN'] },
       { id: 'employee-requests', label: 'Employee Requests', path: '/employees/requests', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'add-employee', label: 'Add Employee', path: '/employees/add', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
       { id: 'attendance', label: 'Attendance', path: '/employees/attendance', moduleKey: 'attendance', roles: ['SUPER_ADMIN', 'ADMIN'] },

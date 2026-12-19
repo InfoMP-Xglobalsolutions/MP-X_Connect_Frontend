@@ -80,17 +80,23 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
   // Identify any custom roles already stored in system permissions
   const registeredCustomRoles = useMemo(() => {
     if (!systemPermissions || typeof systemPermissions !== 'object') return [];
-    const standard = ['SUPER_ADMIN', 'ADMIN', 'LEADERSHIP', 'EXECUTIVE', 'MANAGER', 'HR', 'TL', 'EMPLOYEE'];
+    const standard = ['SUPERADMIN', 'SUPERADMINISTRATOR', 'ADMIN', 'ADMINISTRATOR', 'LEADERSHIP', 'EXECUTIVE', 'MANAGER', 'HR', 'TL', 'TEAMLEAD', 'EMPLOYEE'];
     return Object.keys(systemPermissions)
       .map((r) => r.trim())
-      .filter((r) => r && !standard.includes(r.toUpperCase()));
+      .filter((r) => r && !standard.includes(r.toUpperCase().replace(/[\s_-]/g, '')));
   }, [systemPermissions]);
 
-  const accountRoleOptions = currentUserRole === 'SUPER_ADMIN'
-    ? [{ label: 'Admin', value: 'Admin' }]
-    : currentUserRole === 'ADMIN'
-      ? [{ label: 'Manager', value: 'Manager' }]
-      : currentUserRole === 'MANAGER'
+  const isPrivilegedRoleCreator = ['SUPER_ADMIN', 'ADMIN'].includes(currentUserRole);
+  const isSuperAdminCreatingAdmin = currentUserRole === 'SUPER_ADMIN' && formData.role.toUpperCase() === 'ADMIN';
+  const accountRoleOptions = isPrivilegedRoleCreator
+    ? [
+        ...(currentUserRole === 'SUPER_ADMIN' ? [{ label: 'Admin', value: 'Admin' }] : []),
+        { label: 'Manager', value: 'Manager' },
+        { label: 'HR', value: 'HR' },
+        { label: 'Team Lead', value: 'TL' },
+        { label: 'Employee', value: 'Employee' },
+      ]
+    : currentUserRole === 'MANAGER'
         ? [{ label: 'Employee', value: 'Employee' }]
         : [
             { label: 'Employee', value: 'Employee' },
@@ -189,7 +195,18 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
   const handleRoleChange = (e) => {
     const val = e.target.value;
-    setFormData((prev) => ({ ...prev, role: val }));
+    if (currentUserRole === 'SUPER_ADMIN' && val.toUpperCase() === 'ADMIN') {
+      setFormData((prev) => ({ ...prev, role: val, department: 'Administration', position: 'Administrator' }));
+    } else if (currentUserRole === 'SUPER_ADMIN') {
+      setFormData((prev) => ({
+        ...prev,
+        role: val,
+        department: prev.department === 'Administration' ? '' : prev.department,
+        position: prev.position === 'Administrator' ? '' : prev.position,
+      }));
+    } else {
+      setFormData((prev) => ({ ...prev, role: val }));
+    }
 
     if (val === 'Other') {
       setShowPermissionsModal(true);
@@ -303,9 +320,19 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       return;
     }
 
+    const normalizedFinalRole = finalRole.toUpperCase().replace(/[\s_-]/g, '');
+    if (currentUserRole === 'ADMIN' && ['ADMIN', 'ADMINISTRATOR', 'SUPERADMIN', 'SUPERADMINISTRATOR'].includes(normalizedFinalRole)) {
+      setValidationAlert({
+        title: 'Role Not Allowed',
+        subtitle: 'Admin accounts cannot create another Admin account',
+        message: 'Choose a different role. Only Super Admin can create Admin accounts.',
+      });
+      return;
+    }
+
     const finalDepartment = formData.department === 'Other' ? otherDepartment.trim() : formData.department;
     const finalPosition = formData.position === 'Other' ? otherPosition.trim() : formData.position;
-    if (!finalDepartment || !finalPosition) {
+    if (!isSuperAdminCreatingAdmin && (!finalDepartment || !finalPosition)) {
       setValidationAlert({
         title: 'Department and Position Required',
         subtitle: 'Incomplete employee details',
@@ -521,11 +548,11 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
               options={[
                 { label: 'Select Role', value: '', disabled: true },
                 ...accountRoleOptions,
-                ...(currentUserRole === 'MANAGER' || currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN' ? [] : registeredCustomRoles.map((r) => ({
+                ...((isPrivilegedRoleCreator || !['MANAGER', 'ADMIN', 'SUPER_ADMIN'].includes(currentUserRole)) ? registeredCustomRoles.map((r) => ({
                   label: `${r} (Custom Role)`,
                   value: r,
-                }))),
-                ...(currentUserRole === 'MANAGER' || currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN' ? [] : [{ label: 'Other (Create Custom Role & Permissions)', value: 'Other' }]),
+                })) : []),
+                ...(['SUPER_ADMIN', 'ADMIN'].includes(currentUserRole) || !['MANAGER', 'ADMIN', 'SUPER_ADMIN'].includes(currentUserRole) ? [{ label: 'Other (Create Custom Role & Permissions)', value: 'Other' }] : []),
               ]}
               required
             />
@@ -558,50 +585,54 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
               </div>
             </div>
           )}
-          <Select
-            label="Department"
-            name="department"
-            value={formData.department}
-            onChange={handleChange}
-            options={[
-              { label: 'Select Department', value: '', disabled: true },
-              ...DEPARTMENTS,
-            ]}
-            required
-          />
+          {!isSuperAdminCreatingAdmin && (
+            <>
+              <Select
+                label="Department"
+                name="department"
+                value={formData.department}
+                onChange={handleChange}
+                options={[
+                  { label: 'Select Department', value: '', disabled: true },
+                  ...DEPARTMENTS,
+                ]}
+                required
+              />
 
-          {formData.department === 'Other' && (
-            <Input
-              label="Other Department"
-              name="otherDepartment"
-              value={otherDepartment}
-              onChange={(event) => setOtherDepartment(event.target.value)}
-              placeholder="Enter department"
-              required
-            />
-          )}
+              {formData.department === 'Other' && (
+                <Input
+                  label="Other Department"
+                  name="otherDepartment"
+                  value={otherDepartment}
+                  onChange={(event) => setOtherDepartment(event.target.value)}
+                  placeholder="Enter department"
+                  required
+                />
+              )}
 
-          <Select
-            label="Position"
-            name="position"
-            value={formData.position}
-            onChange={handleChange}
-            options={[
-              { label: 'Select Position', value: '', disabled: true },
-              ...POSITIONS,
-            ]}
-            required
-          />
+              <Select
+                label="Position"
+                name="position"
+                value={formData.position}
+                onChange={handleChange}
+                options={[
+                  { label: 'Select Position', value: '', disabled: true },
+                  ...POSITIONS,
+                ]}
+                required
+              />
 
-          {formData.position === 'Other' && (
-            <Input
-              label="Other Position"
-              name="otherPosition"
-              value={otherPosition}
-              onChange={(event) => setOtherPosition(event.target.value)}
-              placeholder="Enter position"
-              required
-            />
+              {formData.position === 'Other' && (
+                <Input
+                  label="Other Position"
+                  name="otherPosition"
+                  value={otherPosition}
+                  onChange={(event) => setOtherPosition(event.target.value)}
+                  placeholder="Enter position"
+                  required
+                />
+              )}
+            </>
           )}
 
           <PhoneInput

@@ -211,6 +211,8 @@ const DEFAULT_PERMISSIONS = {
 export const RolesPermissions = () => {
   const { refreshPermissions } = usePermissions();
   const [permissions, setPermissions] = useState(DEFAULT_PERMISSIONS);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [roleError, setRoleError] = useState('');
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -270,6 +272,35 @@ export const RolesPermissions = () => {
         },
       };
     });
+    setSaved(false);
+  };
+
+  const handleAddRole = (event) => {
+    event.preventDefault();
+    const role = newRoleName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!role) {
+      setRoleError('Enter a valid role name.');
+      return;
+    }
+    if (['SUPERADMIN', 'SUPERADMINISTRATOR', 'ADMIN', 'ADMINISTRATOR'].includes(role.replace(/_/g, ''))) {
+      setRoleError('Admin and Super Admin are reserved roles and cannot be created here.');
+      return;
+    }
+    if (role.length > 50) {
+      setRoleError('Role name must be 50 characters or fewer.');
+      return;
+    }
+    if (allRoles.includes(role)) {
+      setRoleError('This role already exists.');
+      return;
+    }
+
+    setPermissions((previous) => ({
+      ...previous,
+      [role]: Object.fromEntries(PERMISSION_MODULES.map(({ key }) => [key, false])),
+    }));
+    setNewRoleName('');
+    setRoleError('');
     setSaved(false);
   };
 
@@ -353,6 +384,23 @@ export const RolesPermissions = () => {
           </h3>
         </div>
       </div>
+
+      <form onSubmit={handleAddRole} className="flex flex-col sm:flex-row sm:items-end gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="flex-1 max-w-md">
+          <label htmlFor="new-role-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Create a role</label>
+          <input
+            id="new-role-name"
+            value={newRoleName}
+            onChange={(event) => { setNewRoleName(event.target.value); setRoleError(''); }}
+            placeholder="e.g. Quality Analyst"
+            maxLength={50}
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          />
+          {roleError && <p role="alert" className="mt-1 text-xs text-red-600">{roleError}</p>}
+        </div>
+        <button type="submit" className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Add Role</button>
+        <p className="text-xs text-slate-500 dark:text-slate-400">New roles start with all module access disabled. Configure permissions below, then save.</p>
+      </form>
 
       {/* Role Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

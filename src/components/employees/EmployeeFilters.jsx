@@ -16,13 +16,14 @@ export const EmployeeFilters = ({
   roles = [],
   departments = [],
   positions = [],
+  showAttributeFilters = true,
   onExport,
   onExportPDF,
 }) => {
   return (
     <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
       {/* Search and employee attributes */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] items-stretch gap-3 flex-1 min-w-0">
+      <div className={`grid grid-cols-1 ${showAttributeFilters ? 'sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]' : ''} items-stretch gap-3 flex-1 min-w-0`}>
         <SearchBar
           value={searchQuery}
           onChange={onSearchChange}
@@ -31,7 +32,7 @@ export const EmployeeFilters = ({
           size="md"
           inputClassName="h-[38px] rounded-[8px] border-slate-300 shadow-none dark:border-slate-700"
         />
-        <div className="w-full">
+        {showAttributeFilters && <div className="w-full">
           <Select
             aria-label="Filter by role"
             value={role}
@@ -39,8 +40,8 @@ export const EmployeeFilters = ({
             options={['All Roles', ...roles]}
             className="h-[38px] rounded-[8px]"
           />
-        </div>
-        <div className="w-full">
+        </div>}
+        {showAttributeFilters && <div className="w-full">
           <Select
             aria-label="Filter by department"
             value={department}
@@ -48,8 +49,8 @@ export const EmployeeFilters = ({
             options={['All Departments', ...departments]}
             className="h-[38px] rounded-[8px]"
           />
-        </div>
-        <div className="w-full">
+        </div>}
+        {showAttributeFilters && <div className="w-full">
           <Select
             aria-label="Filter by position"
             value={position}
@@ -57,7 +58,7 @@ export const EmployeeFilters = ({
             options={['All Positions', ...positions]}
             className="h-[38px] rounded-[8px]"
           />
-        </div>
+        </div>}
       </div>
 
       {/* Action Buttons */}

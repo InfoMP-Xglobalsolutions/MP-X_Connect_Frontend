@@ -41,6 +41,7 @@ export const MobileMenu = () => {
 
   // Helper to determine if an individual leaf or action item is accessible
   const isItemAccessible = (item) => {
+    if (item.id === 'admin-panel') return userRole === 'SUPER_ADMIN';
     if (item.id === 'audit-log') return userRole === 'SUPER_ADMIN';
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') return true;
 

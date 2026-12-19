@@ -33,7 +33,7 @@ import PageSkeleton from '../../components/common/PageSkeleton';
 import { usePermissions } from '../../context/PermissionContext';
 import { POSITIONS } from '../../utils/constants';
 
-export const Employees = () => {
+export const Employees = ({ adminPanel = false }) => {
   const dispatch = useDispatch();
   const { permissions } = usePermissions();
 
@@ -49,17 +49,18 @@ export const Employees = () => {
 
         console.log("Employees from backend:", data);
 
-        const ADMIN_IDS = ['admin', 'admin_01', 'super_admin', 'superadmin', '0', 'administrator', 'super administrator'];
+        const ADMIN_IDS = ['super_admin', 'superadmin', '0', 'super administrator'];
         const isSuperAdminEmployee = (emp) => {
           if (!emp) return false;
           const eid = String(emp.employee_id || emp.empId || emp.id || '').trim().toLowerCase();
-          const role = String(emp.job_role || emp.role || emp.jobTitle || '').toUpperCase();
+          const role = String(emp.job_role || emp.role || emp.jobTitle || '').toUpperCase().replace(/[\s_-]/g, '');
           const email = String(emp.corporate_email || emp.email || '').trim().toLowerCase();
-          return ADMIN_IDS.includes(eid) || role.includes('SUPER') || email === 'admin@mpx.com';
+          return ADMIN_IDS.includes(eid) || ['SUPERADMIN', 'SUPERADMINISTRATOR'].includes(role) || email === 'admin@mpx.com';
         };
+        const isAdminEmployee = (emp) => String(emp?.job_role || emp?.role || emp?.jobTitle || '').trim().toUpperCase() === 'ADMIN';
 
         const employees = (Array.isArray(data) ? data : [])
-          .filter((emp) => !isSuperAdminEmployee(emp))
+          .filter((emp) => !isSuperAdminEmployee(emp) && (adminPanel ? isAdminEmployee(emp) : !isAdminEmployee(emp)))
           .map((employee) => {
           // Use backend temporary_password only if present (do not fabricate a random password when already changed)
           const tempPassword = employee.temporary_password || "";
@@ -166,7 +167,7 @@ export const Employees = () => {
 
     fetchEmployees();
 
-  }, [dispatch]);
+  }, [dispatch, adminPanel]);
   const { employees, filterDepartment, filterRole, filterPosition, searchQuery, loading } = useSelector((state) => state.employees);
   const user = useSelector((state) => state.auth?.user);
   const [leavesMap, setLeavesMap] = useState({});
@@ -396,9 +397,11 @@ export const Employees = () => {
   // Filter employees
   const filteredEmployees = enrichedEmployees.filter((emp) => {
     const eid = String(emp.employee_id || emp.empId || emp.id || '').trim().toLowerCase();
-    const role = String(emp.role || emp.job_role || emp.jobTitle || '').toUpperCase();
+    const role = String(emp.role || emp.job_role || emp.jobTitle || '').toUpperCase().replace(/[\s_-]/g, '');
     const email = String(emp.email || emp.corporate_email || '').trim().toLowerCase();
-    if (['admin', 'admin_01', 'super_admin', 'superadmin', '0', 'administrator', 'super administrator'].includes(eid) || role.includes('SUPER') || email === 'admin@mpx.com') {
+    const isAdminEmployee = role === 'ADMIN';
+    const isSuperAdminEmployee = ['super_admin', 'superadmin', '0', 'super administrator'].includes(eid) || ['SUPERADMIN', 'SUPERADMINISTRATOR'].includes(role) || email === 'admin@mpx.com';
+    if (isSuperAdminEmployee || (adminPanel ? !isAdminEmployee : isAdminEmployee)) {
       return false;
     }
 
@@ -742,7 +745,7 @@ export const Employees = () => {
         <div className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-              Workforce & Access Management
+            {adminPanel ? 'Admin Panel' : 'Workforce & Access Management'}
             </h1>
           </div>
           {isAdmin && <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white" onClick={() => setIsAddModalOpen(true)}>Add Employee</button>}
@@ -762,6 +765,7 @@ export const Employees = () => {
         onPositionChange={(val) => dispatch(setFilterPosition(val))}
         positions={positionOptions}
         departments={departmentOptions}
+        showAttributeFilters={!adminPanel}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onExportPDF={handleExportPDF}
