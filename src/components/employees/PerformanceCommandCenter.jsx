@@ -17,7 +17,7 @@ import {
   FileText,
   Loader2,
   AlertCircle,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import BarChart from '../charts/BarChart';
 import PerformanceChart from './PerformanceChart';
 import Avatar from '../common/Avatar';
@@ -281,7 +281,7 @@ export const PerformanceCommandCenter = ({
         ? scoreRows
         : (employees || []).map((emp, idx) => ({
             id: emp.id || emp.empId || emp.employee_id || `EMP-${idx + 1}`,
-            fullName: emp.name || emp.full_name || 'Staff Member',
+            fullName: emp.name || emp.full_name || 'Employee',
             department: emp.department || 'General',
             attendance: emp.attendanceRate ?? 0,
             sprint: 0,

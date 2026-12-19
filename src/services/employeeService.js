@@ -10,11 +10,14 @@ export const normalizeEmployee = (employee) => ({
   loginEmail: employee.corporate_email || employee.email || '',
   personalEmail: employee.personal_email || employee.personalEmail || '',
   role: employee.job_role || employee.role || 'Team Member',
-  jobTitle: employee.job_role || employee.role || 'Team Member',
+  jobTitle: employee.position || employee.job_title || '',
   department: employee.department || '',
+  position: employee.position || '',
   phone: employee.contact_phone || employee.phone || '',
   location: employee.location || '',
+  country: employee.country || '',
   salary: Number(employee.annual_salary || employee.salary) || 0,
+  status: employee.employment_status || employee.status || 'Active',
   // CHANGES
   avatar: (employee.avatar && String(employee.avatar).startsWith('data:') && (employee.employee_id || employee.id))
     // CHANGES
@@ -164,6 +167,13 @@ export const employeeService = {
       return match;
     }
   },
+  getEmploymentStatusHistory: async (id) => {
+    return api.get(`/api/employees/${encodeURIComponent(id)}/status-history`);
+  },
+  changeEmploymentStatus: async (id, change) => {
+    invalidateEmployeeCache();
+    return api.post(`/api/employees/${encodeURIComponent(id)}/status-history`, change);
+  },
   getNextEmployeeId: async () => {
     try {
       const res = await api.get('/api/employees/next-id');
@@ -189,8 +199,10 @@ export const employeeService = {
       personal_email: (data.personalEmail || data.personal_email || '').trim(),
       job_role: data.role || data.job_role || 'Employee',
       department: data.department || '',
+      position: data.position || '',
       contact_phone: data.phone || data.contact_phone || '',
       location: data.location || '',
+      country: data.country || '',
       annual_salary: Number(data.salary || data.annual_salary) || 0,
       employment_status: data.status || data.employment_status || 'Active',
       avatar: data.avatar || '',
@@ -214,8 +226,10 @@ export const employeeService = {
       personal_email: (data.personalEmail || data.personal_email || '').trim(),
       job_role: data.role || data.job_role || 'Employee',
       department: data.department || '',
+      position: data.position || '',
       contact_phone: data.phone || data.contact_phone || '',
       location: data.location || '',
+      country: data.country || '',
       annual_salary: Number(data.salary || data.annual_salary) || 0,
       employment_status: data.status || data.employment_status || 'Active',
       avatar: data.avatar || '',
@@ -251,7 +265,7 @@ export const employeeService = {
         const apiLeaves = data.map((item) => ({
           id: item.id,
           employeeId: item.employee_id || item.employeeId || '',
-          employeeName: item.employee_name || item.employeeName || 'Staff Member',
+          employeeName: item.employee_name || item.employeeName || 'Employee',
           employeeEmail: item.employee_email || item.employeeEmail || '',
           type: item.leave_type || item.type || 'Annual Leave',
           startDate: item.start_date ? String(item.start_date).slice(0, 10) : (item.startDate ? String(item.startDate).slice(0, 10) : ''),

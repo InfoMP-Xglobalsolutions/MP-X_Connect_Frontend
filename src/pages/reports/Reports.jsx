@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import ReportCard from '../../components/reports/ReportCard';
 import ReportFilters from '../../components/reports/ReportFilters';
 import ExportButtons from '../../components/reports/ExportButtons';
-import { FileText, Download } from 'lucide-react';
+import { FileText, Download } from '@/icons/pageIcons';
 import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
 import { reportService } from '../../services/reportService';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileSpreadsheet, Download, ExternalLink } from 'lucide-react';
+import { FileSpreadsheet, Download, ExternalLink } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Building2, Calendar, IndianRupee, Activity } from 'lucide-react';
+import { Mail, Phone, MapPin, Building2, Calendar, IndianRupee, Activity } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
 import { formatCurrency } from '../../utils/formatCurrency';

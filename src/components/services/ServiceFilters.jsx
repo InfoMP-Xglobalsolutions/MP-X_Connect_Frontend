@@ -2,7 +2,7 @@ import React from 'react';
 import SearchBar from '../common/SearchBar';
 import Select from '../common/Select';
 import Button from '../common/Button';
-import { Wrench, Grid, List, Download } from 'lucide-react';
+import { Wrench, Grid, List, Download } from '@/icons/pageIcons';
 
 export const ServiceFilters = ({
   searchQuery,

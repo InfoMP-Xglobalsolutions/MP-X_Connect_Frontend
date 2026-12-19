@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from '@/icons/pageIcons';
 import Button from './Button';
 import { cn } from '../../utils/cn';
 

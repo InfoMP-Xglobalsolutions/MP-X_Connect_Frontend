@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import Input from '../common/Input';
@@ -7,10 +7,11 @@ import PhoneInput from '../common/PhoneInput';
 import Button from '../common/Button';
 import Avatar from '../common/Avatar';
 import ConfirmDialog from '../common/ConfirmDialog';
-import { DEPARTMENTS, PERMISSION_MODULES, DEFAULT_ROLE_TEMPLATES } from '../../utils/constants';
+import { DEPARTMENTS, POSITIONS, PERMISSION_MODULES, DEFAULT_ROLE_TEMPLATES } from '../../utils/constants';
 import { usePermissions } from '../../context/PermissionContext';
 import { generateNextEmployeeId } from '../../utils/helpers';
 import { processAndCompressImage } from '../../utils/imageUtils';
+import { EMPLOYMENT_STATUS_OPTIONS, getEmploymentStatusOptionClass } from '../../utils/employmentStatusStyles';
 import api from '../../services/api';
 import {
   Upload,
@@ -24,7 +25,7 @@ import {
   X,
   Search,
   Settings2,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 const PRESET_AVATARS = [
   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
@@ -36,12 +37,15 @@ const PRESET_AVATARS = [
 ];
 
 const EMPTY_ARRAY = [];
-
 export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => {
   const { permissions: systemPermissions, refreshPermissions } = usePermissions();
   const reduxEmployees = useSelector((state) => state.employees?.employees) || EMPTY_ARRAY;
+  const currentUserRole = useSelector((state) => state.auth?.user?.role || '').toUpperCase();
 
   const [isEmpIdUserModified, setIsEmpIdUserModified] = useState(false);
+  const [phoneValidation, setPhoneValidation] = useState({ isValid: false, countryName: 'India', lengthHint: 'Enter exactly 10 digits' });
+  const [statusChangeNotes, setStatusChangeNotes] = useState('');
+  const handlePhoneValidationChange = useCallback((validation) => setPhoneValidation(validation), []);
 
   const [formData, setFormData] = useState(() => ({
     empId: initialData?.empId || initialData?.id || generateNextEmployeeId(reduxEmployees),
@@ -52,13 +56,16 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
     personalEmail: '',
     role: '',
     department: '',
+    position: '',
     phone: '',
     location: '',
+    country: '',
     salary: '',
     status: 'Active',
     avatar: '',
   }));
   const [otherDepartment, setOtherDepartment] = useState('');
+  const [otherPosition, setOtherPosition] = useState('');
   const [otherRole, setOtherRole] = useState('');
   const [showPermissionsModal, setShowPermissionsModal] = useState(false);
   const [moduleFilterQuery, setModuleFilterQuery] = useState('');
@@ -79,12 +86,29 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       .filter((r) => r && !standard.includes(r.toUpperCase()));
   }, [systemPermissions]);
 
+  const accountRoleOptions = currentUserRole === 'SUPER_ADMIN'
+    ? [{ label: 'Admin', value: 'Admin' }]
+    : currentUserRole === 'ADMIN'
+      ? [{ label: 'Manager', value: 'Manager' }]
+      : currentUserRole === 'MANAGER'
+        ? [{ label: 'Employee', value: 'Employee' }]
+        : [
+            { label: 'Employee', value: 'Employee' },
+            { label: 'Manager', value: 'Manager' },
+            { label: 'HR', value: 'HR' },
+            { label: 'TL', value: 'TL' },
+          ];
+
   useEffect(() => {
     if (initialData) {
-      const savedDepartment = initialData.department || 'Senior Developer';
-      const isCustomDepartment = !DEPARTMENTS.includes(savedDepartment);
+      const legacyDepartment = initialData.department || '';
+      const legacyPosition = !initialData.position && POSITIONS.includes(legacyDepartment);
+      const savedDepartment = legacyPosition ? '' : legacyDepartment;
+      const isCustomDepartment = Boolean(savedDepartment) && !DEPARTMENTS.includes(savedDepartment);
+      const savedPosition = initialData.position || (legacyPosition ? legacyDepartment : '');
+      const isCustomPosition = Boolean(savedPosition) && !POSITIONS.includes(savedPosition);
 
-      const standardRoles = ['Employee', 'Manager', 'HR', 'TL'];
+      const standardRoles = ['Employee', 'Admin', 'Manager', 'HR', 'TL'];
       const rawRole = initialData.role || initialData.jobTitle || initialData.job_role || 'Employee';
       const isCustomRole = !standardRoles.some((r) => r.toLowerCase() === String(rawRole).toLowerCase());
 
@@ -106,17 +130,23 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
         personalEmail: initialData.personalEmail || initialData.personal_email || '',
         role: isCustomRole ? 'Other' : rawRole,
         department: isCustomDepartment ? 'Other' : savedDepartment,
+        position: isCustomPosition ? 'Other' : savedPosition,
         phone: initialData.phone || initialData.contact_phone || '',
         location: initialData.location || '',
+        country: initialData.country || '',
         salary: initialData.salary !== undefined && initialData.salary !== null && initialData.salary !== '' ? initialData.salary : (initialData.annual_salary !== undefined ? initialData.annual_salary : ''),
         status: (() => {
           const rawStatus = String(initialData.status || initialData.employment_status || 'Active').trim().toLowerCase();
-          if (['relieved', 'inactive', 'terminated', 'resigned'].includes(rawStatus)) return 'Relieved';
+          if (rawStatus === 'inactive') return 'Relieved';
+          const savedStatus = EMPLOYMENT_STATUS_OPTIONS.find((status) => status.toLowerCase() === rawStatus);
+          if (savedStatus) return savedStatus;
           return 'Active';
         })(),
         avatar: initialData.avatar || '',
       });
+      setStatusChangeNotes('');
       setOtherDepartment(isCustomDepartment ? savedDepartment : '');
+      setOtherPosition(isCustomPosition ? savedPosition : '');
       setOtherRole(isCustomRole ? rawRole : '');
 
       if (isCustomRole && systemPermissions && systemPermissions[rawRole.toUpperCase()]) {
@@ -251,6 +281,16 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!phoneValidation.isValid) {
+      setValidationAlert({
+        title: 'Contact Phone Is Incomplete',
+        subtitle: 'Check the phone number length',
+        message: `${phoneValidation.countryName} phone numbers: ${phoneValidation.lengthHint.toLowerCase()}.`,
+      });
+      return;
+    }
+
     const isOtherRole = formData.role === 'Other';
     const finalRole = isOtherRole ? otherRole.trim() : formData.role;
 
@@ -259,6 +299,17 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
         title: 'Job Role Required',
         subtitle: 'Incomplete employee details',
         message: 'Please select or specify a job role for this employee.',
+      });
+      return;
+    }
+
+    const finalDepartment = formData.department === 'Other' ? otherDepartment.trim() : formData.department;
+    const finalPosition = formData.position === 'Other' ? otherPosition.trim() : formData.position;
+    if (!finalDepartment || !finalPosition) {
+      setValidationAlert({
+        title: 'Department and Position Required',
+        subtitle: 'Incomplete employee details',
+        message: 'Please select the employee department and position.',
       });
       return;
     }
@@ -304,7 +355,8 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       firstName: formData.firstName?.trim(),
       surname: formData.surname?.trim(),
       role: finalRole,
-      department: (formData.department === 'Other' ? otherDepartment.trim() : formData.department).replace(/\s*Department$/i, '').trim(),
+      department: finalDepartment.replace(/\s*Department$/i, '').trim(),
+      position: finalPosition,
       id: finalId,
       empId: finalId,
       email: finalEmail,
@@ -312,6 +364,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
       loginEmail: finalEmail,
       personalEmail: formData.personalEmail,
       avatar: formData.avatar,
+      statusChangeNotes: statusChangeNotes.trim(),
       permissions: (isOtherRole || registeredCustomRoles.includes(formData.role)) ? customPermissions : undefined,
     });
   };
@@ -331,7 +384,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
           <div className="relative group shrink-0">
             <Avatar
               src={formData.avatar}
-              name={`${formData.firstName} ${formData.surname}`.trim() || formData.name || 'New Staff'}
+              name={`${formData.firstName} ${formData.surname}`.trim() || formData.name || 'New Employee'}
               size="lg"
               className="w-14 h-14 text-base rounded-full"
             />
@@ -388,10 +441,10 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
         </div>
       </div>
 
-      {/* 2. General Staff Information */}
+      {/* 2. General Employee Information */}
       <div className="space-y-2.5">
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          General Staff Information
+          General Employee Information
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {/* Employee ID Field */}
@@ -406,7 +459,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
               onChange={handleChange}
               placeholder="MPX-EMP-0101"
               required
-              className="w-full rounded-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-0 focus:border-primary-500 transition-all uppercase font-semibold text-primary-600 dark:text-primary-400"
+              className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-0 focus:border-primary-500 transition-all uppercase font-semibold text-primary-600 dark:text-primary-400"
             />
           </div>
 
@@ -416,7 +469,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             value={formData.firstName}
             onChange={handleChange}
             required
-            placeholder="e.g. Pandian"
+            placeholder="Michael"
           />
 
           <Input
@@ -425,7 +478,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             value={formData.surname}
             onChange={handleChange}
             required
-            placeholder="e.g. Kumar"
+            placeholder="Anderson"
           />
 
           <Input
@@ -461,21 +514,18 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
           <div className="space-y-1.5">
             <Select
-              label="Job Role / Title"
+              label="Role"
               name="role"
               value={formData.role}
               onChange={handleRoleChange}
               options={[
-                { label: 'Select Job Role', value: '', disabled: true },
-                { label: 'Employee', value: 'Employee' },
-                { label: 'Manager', value: 'Manager' },
-                { label: 'HR', value: 'HR' },
-                { label: 'TL', value: 'TL' },
-                ...registeredCustomRoles.map((r) => ({
+                { label: 'Select Role', value: '', disabled: true },
+                ...accountRoleOptions,
+                ...(currentUserRole === 'MANAGER' || currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN' ? [] : registeredCustomRoles.map((r) => ({
                   label: `${r} (Custom Role)`,
                   value: r,
-                })),
-                { label: 'Other (Create Custom Role & Permissions)', value: 'Other' },
+                }))),
+                ...(currentUserRole === 'MANAGER' || currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN' ? [] : [{ label: 'Other (Create Custom Role & Permissions)', value: 'Other' }]),
               ]}
               required
             />
@@ -509,12 +559,12 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             </div>
           )}
           <Select
-            label="Role"
+            label="Department"
             name="department"
             value={formData.department}
             onChange={handleChange}
             options={[
-              { label: 'Select Role', value: '', disabled: true },
+              { label: 'Select Department', value: '', disabled: true },
               ...DEPARTMENTS,
             ]}
             required
@@ -522,11 +572,34 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
 
           {formData.department === 'Other' && (
             <Input
-              label="Other Role"
+              label="Other Department"
               name="otherDepartment"
               value={otherDepartment}
               onChange={(event) => setOtherDepartment(event.target.value)}
-              placeholder="Type role name"
+              placeholder="Enter department"
+              required
+            />
+          )}
+
+          <Select
+            label="Position"
+            name="position"
+            value={formData.position}
+            onChange={handleChange}
+            options={[
+              { label: 'Select Position', value: '', disabled: true },
+              ...POSITIONS,
+            ]}
+            required
+          />
+
+          {formData.position === 'Other' && (
+            <Input
+              label="Other Position"
+              name="otherPosition"
+              value={otherPosition}
+              onChange={(event) => setOtherPosition(event.target.value)}
+              placeholder="Enter position"
               required
             />
           )}
@@ -536,6 +609,7 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             name="phone"
             value={formData.phone}
             onChange={handleChange}
+            onValidationChange={handlePhoneValidationChange}
             required
           />
 
@@ -548,17 +622,45 @@ export const EmployeeForm = ({ initialData, onSubmit, onCancel, isLoading }) => 
             required
           />
 
+          <Input
+            label="Country"
+            name="country"
+            value={formData.country}
+            onChange={handleChange}
+            placeholder="e.g. India"
+            required
+          />
+
           {initialData && (
-            <Select
-              label="Employment Status"
-              name="status"
-              value={formData.status}
-              onChange={handleChange}
-              options={[
-                { label: 'Active', value: 'Active' },
-                { label: 'Relieved', value: 'Relieved' },
-              ]}
-            />
+            <>
+              <Select
+                label="Employment Status"
+                name="status"
+                value={formData.status}
+                onChange={handleChange}
+                menuPlacement="top"
+                options={EMPLOYMENT_STATUS_OPTIONS.map((status) => ({
+                  label: status,
+                  value: status,
+                  className: getEmploymentStatusOptionClass(status),
+                }))}
+              />
+              {formData.status.trim().toLowerCase() !== String(initialData.status || initialData.employment_status || 'Active').trim().toLowerCase() && (
+                <label className="block space-y-1">
+                  <span className="block text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                    Status Change Note <span className="text-slate-400">(optional)</span>
+                  </span>
+                  <textarea
+                    value={statusChangeNotes}
+                    onChange={(event) => setStatusChangeNotes(event.target.value)}
+                    maxLength={500}
+                    rows={2}
+                    placeholder="Add the reason for this status change"
+                    className="w-full resize-y rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-primary-500"
+                  />
+                </label>
+              )}
+            </>
           )}
 
 

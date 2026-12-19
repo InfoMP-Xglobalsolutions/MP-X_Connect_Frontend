@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import AreaChart from '../charts/AreaChart';
-import { TrendingUp, Minus } from 'lucide-react';
+import { TrendingUp, Minus } from '@/icons/pageIcons';
 
 export const RevenueChart = ({ data = [] }) => {
   const growthMetric = useMemo(() => {

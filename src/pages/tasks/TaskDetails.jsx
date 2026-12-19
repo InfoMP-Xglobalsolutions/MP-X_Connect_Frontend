@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from '@/icons/pageIcons';
 import TaskDetailsComponent from '../../components/tasks/TaskDetails';
 import { projectService } from '../../services/projectService';
 import { taskService } from '../../services/taskService';

@@ -28,7 +28,7 @@ import {
   AtSign,
   AlertCircle,
   RefreshCw,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 const Phone = () => null, Calendar = () => null; import Avatar from '../common/Avatar';
 import SearchBar from '../common/SearchBar';
 import ConfirmDialog from '../common/ConfirmDialog';

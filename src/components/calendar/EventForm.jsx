@@ -21,7 +21,7 @@ import {
   UserCheck,
   Shield,
   Layers,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from '../common/Button';
 import { employeeService } from '../../services/employeeService';
 import { openProviderMailCompose } from '../../utils/projectMailTemplates';
@@ -135,7 +135,7 @@ export const EventForm = ({ onSubmit, onCancel, isLoading, initialData }) => {
       {
         id: 'all',
         name: 'All Employees',
-        badge: 'All Staff',
+        badge: 'All Employees',
         description: `Company-wide (${allEmails.length} corporate emails)`,
         emails: Array.from(new Set(allEmails)),
       },

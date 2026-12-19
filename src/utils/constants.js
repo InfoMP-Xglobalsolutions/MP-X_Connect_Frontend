@@ -25,6 +25,20 @@ export const PRIORITY_COLORS = {
 };
 
 export const DEPARTMENTS = [
+  'Engineering',
+  'Data & Analytics',
+  'Quality Assurance',
+  'IT Support',
+  'Information Security',
+  'Marketing',
+  'Administration',
+  'Human Resources',
+  'Finance',
+  'Operations',
+  'Other',
+];
+
+export const POSITIONS = [
   'Senior Developer',
   'Junior Developer',
   'Data Analyst',
@@ -54,7 +68,7 @@ export const PERMISSION_MODULES = [
   {
     key: 'employees',
     name: 'Employees Directory',
-    description: 'View and manage workforce staff details',
+    description: 'View and manage workforce employee details',
   },
   {
     key: 'attendance',

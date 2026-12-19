@@ -2,7 +2,7 @@ import React from 'react';
 import SearchBar from '../common/SearchBar';
 import Select from '../common/Select';
 import Button from '../common/Button';
-import { Plus, LayoutGrid, List, Maximize2, Minimize2 } from 'lucide-react';
+import { Plus, LayoutGrid, List, Maximize2, Minimize2 } from '@/icons/pageIcons';
 
 export const TaskFilters = ({
   searchQuery,

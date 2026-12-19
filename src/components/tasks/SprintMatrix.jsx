@@ -40,7 +40,7 @@ import {
   setTasks,
 } from '../../store/slices/taskSlice';
 import { taskService } from '../../services/taskService';
-import { Plus, Download, Printer, Search, Edit2, Trash2, Eye, Calendar, Clock, FileSpreadsheet, CheckCircle, BarChart3, PieChart as PieIcon, TrendingUp, Users, X, ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Building2, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Plus, Download, Printer, Search, Edit2, Trash2, Eye, Calendar, Clock, FileSpreadsheet, CheckCircle, BarChart3, PieChart as PieIcon, TrendingUp, Users, X, ChevronLeft, ChevronRight, ChevronDown, RotateCcw, Building2, ArrowLeft, ArrowRight } from '@/icons/pageIcons';
 import { downloadSprintPlanExcel, exportSprintLetterheadPDF, formatDateAndDay, formatLeaveDateShort, calculateClosingFriday, snapToMonday, getSprintCapacityHours, getSprintWorkdaysList, isSprintTask, canUserManageSprint, sanitizeTaskType } from '../../utils/helpers';
 import { useAuth } from '../../hooks/useAuth';
 import { notificationService } from '../../services/notificationService';
@@ -1174,7 +1174,7 @@ export const SprintMatrix = ({
     setIsSubmitting(true);
     try {
       const creatorRole = user?.role || 'SUPER_ADMIN';
-      const creatorName = user?.name || (creatorRole === 'EMPLOYEE' ? 'Staff Member' : 'Admin');
+      const creatorName = user?.name || (creatorRole === 'EMPLOYEE' ? 'Employee' : 'Admin');
 
       if (isClosingTask && editingTask) {
         const tasksToClose = (Array.isArray(taskData.tasks) && taskData.tasks.length > 0)

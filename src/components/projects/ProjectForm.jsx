@@ -8,7 +8,7 @@ import { projectService } from '../../services/projectService';
 import { taskService } from '../../services/taskService';
 import { adminService } from '../../services/adminService';
 import { isDesignatedProjectLead, isProjectTeamMember } from '../../utils/helpers';
-import { X, Mail, Plus, ChevronDown, Check } from 'lucide-react';
+import { X, Mail, Plus, ChevronDown, Check } from '@/icons/pageIcons';
 
 const DEFAULT_PROJECT_TYPES = [
   'Marketing Projects',

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, ArrowRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ArrowRight } from '@/icons/pageIcons';
 import { formatCurrency } from '../../utils/formatCurrency';
 import Badge from '../common/Badge';
 

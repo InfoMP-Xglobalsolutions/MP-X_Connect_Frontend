@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTheme } from '../../hooks/useTheme';
-import { Sun, Moon, Monitor } from 'lucide-react';
+import { Sun, Moon, Monitor } from '@/icons/pageIcons';
 
 export const AppearanceSettings = () => {
   const { theme, setTheme } = useTheme();

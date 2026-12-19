@@ -9,7 +9,7 @@ import {
   ImageIcon,
   X,
   Maximize2
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from './Button';
 
 /**

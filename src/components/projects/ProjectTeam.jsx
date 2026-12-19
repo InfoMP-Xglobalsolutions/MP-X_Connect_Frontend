@@ -14,7 +14,7 @@ import Input from '../common/Input';
 
 import Select from '../common/Select';
 
-import { Plus, Trash2, CheckSquare, Calculator, HelpCircle, Info, RefreshCw } from 'lucide-react';
+import { Plus, Trash2, CheckSquare, Calculator, HelpCircle, Info, RefreshCw } from '@/icons/pageIcons';
 
 import { useDispatch } from 'react-redux';
 

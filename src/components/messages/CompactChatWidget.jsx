@@ -24,7 +24,7 @@ import {
   // CHANGES
   Info,
   AtSign,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import Avatar from '../common/Avatar';

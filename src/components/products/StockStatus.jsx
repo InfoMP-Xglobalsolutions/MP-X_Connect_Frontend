@@ -1,5 +1,5 @@
 import React from 'react';
-import { PackageCheck, AlertCircle, AlertTriangle } from 'lucide-react';
+import { PackageCheck, AlertCircle, AlertTriangle } from '@/icons/pageIcons';
 
 export const StockStatus = ({ products = [] }) => {
   const inStockCount = products.filter(p => p.status === 'in_stock').length;

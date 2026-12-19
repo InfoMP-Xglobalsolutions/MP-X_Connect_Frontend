@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Plus, Check, X, Calendar as CalendarIcon, ShieldCheck, Mail, Send, Filter, Search, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Plus, Check, X, Calendar as CalendarIcon, ShieldCheck, Mail, Send, Filter, Search, CheckCircle2, AlertCircle } from '@/icons/pageIcons';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
@@ -48,7 +48,7 @@ export const LeaveManagement = () => {
           const list = data
             .map((emp) => ({
               id: emp.employee_id || emp.id,
-              name: emp.full_name || emp.name || 'Staff Member',
+              name: emp.full_name || emp.name || 'Employee',
               email: emp.corporate_email || emp.personal_email || emp.email || '',
               role: (emp.job_role || emp.role || 'EMPLOYEE').toUpperCase(),
             }));
@@ -176,7 +176,7 @@ export const LeaveManagement = () => {
   };
 
   const getDisplayName = (userObj) => {
-    if (!userObj) return 'Staff Member';
+    if (!userObj) return 'Employee';
     if (userObj.name && !userObj.name.includes('@')) {
       return userObj.name;
     }
@@ -184,7 +184,7 @@ export const LeaveManagement = () => {
       const prefix = userObj.email.split('@')[0];
       return prefix.toUpperCase();
     }
-    return 'Staff Member';
+    return 'Employee';
   };
 
   const defaultStaffName = getDisplayName(user);
@@ -358,7 +358,7 @@ export const LeaveManagement = () => {
       const apiLeaves = data.map((item) => ({
         id: item.id,
         employeeId: item.employee_id || item.employeeId || '',
-        employeeName: item.employee_name || item.employeeName || 'Staff Member',
+        employeeName: item.employee_name || item.employeeName || 'Employee',
         employeeEmail: item.employee_email || item.employeeEmail || '',
         managerEmail: item.manager_email || item.managerEmail || '',
         tlEmail: item.tl_email || item.tlEmail || '',
@@ -437,7 +437,7 @@ export const LeaveManagement = () => {
         ? 'HR'
         : isSuperAdmin
           ? 'Super Admin'
-          : 'Staff Member';
+          : 'Employee';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -902,7 +902,7 @@ export const LeaveManagement = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
               <tr>
-                <th className="py-3.5 px-4">Staff Member</th>
+                <th className="py-3.5 px-4">Employee</th>
                 <th className="py-3.5 px-4">Leave Type</th>
                 <th className="py-3.5 px-4">Date Range</th>
                 <th className="py-3.5 px-4">Duration</th>
@@ -1024,7 +1024,7 @@ export const LeaveManagement = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Staff Name"
+            label="Employee Name"
             value={formData.employeeName}
             readOnly
             required

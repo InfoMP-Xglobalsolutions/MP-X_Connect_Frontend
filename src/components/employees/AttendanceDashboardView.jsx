@@ -9,7 +9,7 @@ import {
   LogOut,
   Users,
   Utensils,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import StatCard from '../dashboard/StatCard';
 import Avatar from '../common/Avatar';
 import Badge from '../common/Badge';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Bot, TrendingUp, AlertCircle, ArrowUpRight, Zap, CheckCircle2 } from 'lucide-react';
+import { Sparkles, Bot, TrendingUp, AlertCircle, ArrowUpRight, Zap, CheckCircle2 } from '@/icons/pageIcons';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import EmptyState from '../../components/common/EmptyState';

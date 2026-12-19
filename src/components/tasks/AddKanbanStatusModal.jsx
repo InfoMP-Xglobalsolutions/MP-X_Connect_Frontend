@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Input from '../common/Input';
-import { Plus, Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Plus, Check, ArrowLeft, ArrowRight } from '@/icons/pageIcons';
 
 const PRESET_STATUSES = [
   { title: 'On Hold', color: 'bg-amber-500', placement: 'before_done', positionType: 'before', target: 'done' },

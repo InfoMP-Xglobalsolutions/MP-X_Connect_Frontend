@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Building2 } from 'lucide-react';
+import { Building2 } from '@/icons/pageIcons';
 import SprintMatrix from '../../components/tasks/SprintMatrix';
 import SprintClosingReview from '../../components/tasks/SprintClosingReview';
 import AddSprintPlanView from '../../components/tasks/AddSprintPlanView';

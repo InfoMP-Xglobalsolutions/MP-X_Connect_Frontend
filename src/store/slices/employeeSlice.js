@@ -39,6 +39,8 @@ const initialState = {
     selectedEmployee: null,
 
     filterDepartment: 'All',
+    filterRole: 'All',
+    filterPosition: 'All',
     searchQuery: '',
 
     loading: false,
@@ -161,6 +163,14 @@ const employeeSlice = createSlice({
 
             state.filterDepartment = action.payload;
 
+        },
+
+        setFilterRole: (state, action) => {
+            state.filterRole = action.payload;
+        },
+
+        setFilterPosition: (state, action) => {
+            state.filterPosition = action.payload;
         },
 
 
@@ -390,6 +400,8 @@ export const {
     deleteEmployee,
     setSelectedEmployee,
     setFilterDepartment,
+    setFilterRole,
+    setFilterPosition,
     setSearchQuery,
 
     // Password

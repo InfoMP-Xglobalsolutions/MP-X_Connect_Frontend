@@ -12,7 +12,7 @@ import {
   FileText,
   IndianRupee,
   UserX
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { adminService } from '../../services/adminService';

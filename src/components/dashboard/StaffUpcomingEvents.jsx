@@ -7,7 +7,7 @@ import {
   ArrowRight,
   ChevronRight,
   CalendarDays,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 const getLocalDateString = (d = new Date()) => {
   const year = d.getFullYear();

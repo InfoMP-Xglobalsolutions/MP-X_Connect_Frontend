@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import Avatar from '../common/Avatar';
-import { AtSign, Shield, Users } from 'lucide-react';
+import { AtSign, Shield, Users } from '@/icons/pageIcons';
 
 /**
  * WhatsApp-style @mention dropdown for group chats.

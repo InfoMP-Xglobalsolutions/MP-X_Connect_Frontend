@@ -7,7 +7,7 @@ import { updateTask } from '../../store/slices/taskSlice';
 import { taskService, toBackendStatus } from '../../services/taskService';
 import { getKanbanTaskId, getTaskProgressPercentage, isUserMatchingMember } from '../../utils/helpers';
 import SpinningProgressGauge from './SpinningProgressGauge';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from '@/icons/pageIcons';
 
 export const TaskProgressModal = ({
   isOpen,

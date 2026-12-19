@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wrench, MoreVertical, Edit2, Trash2, Eye, Building2 } from 'lucide-react';
+import { Wrench, MoreVertical, Edit2, Trash2, Eye, Building2 } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import Dropdown from '../common/Dropdown';
 import { formatCurrency } from '../../utils/formatCurrency';

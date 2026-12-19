@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import TaskCard from './TaskCard';
-import { Edit2, Trash2 } from 'lucide-react';
+import { Edit2, Trash2 } from '@/icons/pageIcons';
 
 export const KanbanColumn = React.memo(({
 

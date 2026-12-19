@@ -25,7 +25,7 @@ import {
   ArrowRightLeft,
   Layers,
   ChevronDown,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import {
   getSprintStartDate,
   snapToMonday,

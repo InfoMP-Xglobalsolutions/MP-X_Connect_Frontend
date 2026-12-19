@@ -9,7 +9,7 @@ import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Pagination from '../../components/common/Pagination';
 import EmptyState from '../../components/common/EmptyState';
-import { UserCheck, Plus, AlertCircle, RefreshCw } from 'lucide-react';
+import { UserCheck, Loader2 } from '@/icons/pageIcons';
 import {
   setCustomers,
   setLoading,
@@ -25,7 +25,6 @@ import { customerService } from '../../services/customerService';
 import { downloadCSV } from '../../utils/helpers';
 import { usePagination } from '../../hooks/usePagination';
 import PageSkeleton from '../../components/common/PageSkeleton';
-import Button from '../../components/common/Button';
 
 export const Customers = () => {
   const dispatch = useDispatch();
@@ -36,7 +35,6 @@ export const Customers = () => {
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [viewingCustomer, setViewingCustomer] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
-  const [deleteError, setDeleteError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
 
@@ -55,20 +53,16 @@ export const Customers = () => {
     }
   };
 
-  const normalizedQuery = (searchQuery || '').trim().toLowerCase();
-
   const filteredCustomers = customers.filter((cust) => {
     const matchesPlan =
       filterPlan === 'All' || filterPlan === 'All Plans' || cust.plan === filterPlan;
     const matchesStatus =
       filterStatus === 'All' || filterStatus === 'All Statuses' || cust.status === filterStatus;
     const matchesSearch =
-      !normalizedQuery ||
-      (cust.name || '').toLowerCase().includes(normalizedQuery) ||
-      (cust.contactPerson || '').toLowerCase().includes(normalizedQuery) ||
-      (cust.email || '').toLowerCase().includes(normalizedQuery) ||
-      (cust.industry || '').toLowerCase().includes(normalizedQuery) ||
-      (cust.location || '').toLowerCase().includes(normalizedQuery);
+      cust.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      cust.contactPerson.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      cust.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      cust.industry.toLowerCase().includes(searchQuery.toLowerCase());
 
     return matchesPlan && matchesStatus && matchesSearch;
   });
@@ -92,6 +86,7 @@ export const Customers = () => {
     } catch (err) {
       console.error('Failed to create customer:', err);
       setFormError(err.message || 'Failed to create client');
+      alert(err.message || 'Failed to create client');
     } finally {
       setIsSubmitting(false);
     }
@@ -108,6 +103,7 @@ export const Customers = () => {
     } catch (err) {
       console.error('Failed to update customer:', err);
       setFormError(err.message || 'Failed to update client');
+      alert(err.message || 'Failed to update client');
     } finally {
       setIsSubmitting(false);
     }
@@ -116,14 +112,13 @@ export const Customers = () => {
   const handleDelete = async () => {
     if (deletingId) {
       setIsSubmitting(true);
-      setDeleteError(null);
       try {
         await customerService.deleteCustomer(deletingId);
         dispatch(deleteCustomer(deletingId));
         setDeletingId(null);
       } catch (err) {
         console.error('Failed to delete customer:', err);
-        setDeleteError(err.message || 'Failed to delete client');
+        alert(err.message || 'Failed to delete client');
       } finally {
         setIsSubmitting(false);
       }
@@ -131,19 +126,15 @@ export const Customers = () => {
   };
 
   const handleExport = () => {
-    if (filteredCustomers.length === 0) return;
     const exportData = filteredCustomers.map((cust) => ({
       'Account / Company': cust.name || '',
       'Contact Person': cust.contactPerson || cust.contact_person || '',
       'Corporate Email': cust.email || '',
       'Phone': cust.phone || '',
-      'Location': cust.location || '',
       'Subscription Tier': cust.plan || cust.tier || 'Standard',
       'Account Status': cust.status || 'Active',
-      'Monthly MRR (₹)': Number(cust.mrr || 0),
-      'Lifetime Spend (₹)': Number(cust.spent || cust.revenue || cust.contract_value || 0),
+      'Contract Value (₹)': Number(cust.revenue || cust.spent || cust.contract_value || 0),
       'Industry / Vertical': cust.industry || '',
-      'Client Since': cust.joinDate || '',
     }));
     downloadCSV(exportData, 'mpx-client-accounts.xlsx');
   };
@@ -160,30 +151,7 @@ export const Customers = () => {
             Client Accounts & Relationships
           </h1>
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          icon={Plus}
-          onClick={() => {
-            setFormError(null);
-            setIsAddModalOpen(true);
-          }}
-        >
-          Add Client
-        </Button>
       </div>
-
-      {error && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{error}</span>
-          </div>
-          <Button variant="outline" size="xs" icon={RefreshCw} onClick={loadCustomers}>
-            Retry
-          </Button>
-        </div>
-      )}
 
       <CustomerFilters
         searchQuery={searchQuery}
@@ -197,7 +165,12 @@ export const Customers = () => {
         onExport={handleExport}
       />
 
-      {paginatedData.length === 0 ? (
+      {loading && customers.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+          <Loader2 className="w-8 h-8 animate-spin text-primary-500 mb-3" />
+          <p className="text-sm font-medium">Loading client accounts...</p>
+        </div>
+      ) : paginatedData.length === 0 ? (
         <EmptyState
           icon={UserCheck}
           title="No client accounts found"
@@ -315,15 +288,8 @@ export const Customers = () => {
       {/* Delete Dialog */}
       <ConfirmDialog
         isOpen={!!deletingId}
-        onClose={() => {
-          if (!isSubmitting) {
-            setDeletingId(null);
-            setDeleteError(null);
-          }
-        }}
+        onClose={() => setDeletingId(null)}
         onConfirm={handleDelete}
-        isLoading={isSubmitting}
-        error={deleteError}
         title="Delete Client Account"
         message="Are you sure you want to delete this client record? All linked subscription contracts will be archived."
       />

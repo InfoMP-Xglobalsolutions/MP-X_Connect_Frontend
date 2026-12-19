@@ -20,11 +20,13 @@ const AIInsights = lazy(() => import('../pages/dashboard/AIInsights'));
 // Employee Pages
 const Employees = lazy(() => import('../pages/employees/Employees'));
 const AddEmployee = lazy(() => import('../pages/employees/AddEmployee'));
+const EmployeeRequests = lazy(() => import('../pages/employees/EmployeeRequests'));
 const EmployeeDetails = lazy(() => import('../pages/employees/EmployeeDetails'));
 const Attendance = lazy(() => import('../pages/employees/Attendance'));
 const AuditLog = lazy(() => import('../pages/admin/AuditLog'));
 const LeaveManagement = lazy(() => import('../pages/employees/LeaveManagement'));
 const EmployeePerformance = lazy(() => import('../pages/employees/EmployeePerformance'));
+const EmployeeHistory = lazy(() => import('../pages/employees/EmployeeHistory'));
 
 // Customer Pages
 const Customers = lazy(() => import('../pages/customers/Customers'));
@@ -204,10 +206,15 @@ export const AppRoutes = () => {
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD', 'TEAM LEAD']} moduleKey="employees" />}>
         <Route path="/employees/add" element={<AddEmployee />} />
         <Route path="/employees/performance" element={<EmployeePerformance />} />
+        <Route path="/employees/history" element={<EmployeeHistory />} />
         <Route path="/employees" element={<Employees />} />
         <Route path="/employees/:id" element={<EmployeeDetails />} />
         <Route path="/employees/:id/edit" element={<Employees />} />
         <Route path="/employees/edit/:id" element={<Employees />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} moduleKey="employees" />}>
+        <Route path="/employees/requests" element={<EmployeeRequests />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR']} moduleKey="customers" />}>
@@ -217,8 +224,11 @@ export const AppRoutes = () => {
         <Route path="/customers/:id" element={<CustomerDetails />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL']} moduleKey="reports" />}>
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} moduleKey="reports" superAdminOnly />}>
         <Route path="/analytics" element={<Analytics />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL']} moduleKey="reports" />}>
         <Route path="/reports/projects" element={<ProjectReports />} />
         <Route path="/reports/customers" element={<CustomerReports />} />
         <Route path="/reports/products" element={<ProductReports />} />
@@ -235,11 +245,11 @@ export const AppRoutes = () => {
         <Route path="/finance/revenue" element={<Revenue />} />
         <Route path="/finance/expenses" element={<Expenses />} />
         <Route path="/finance/transactions" element={<Transactions />} />
+        <Route path="/reports/financial" element={<FinancialReports />} />
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'TL']} moduleKey="reports" />}>
         <Route path="/reports" element={<Reports />} />
-        <Route path="/reports/financial" element={<FinancialReports />} />
         <Route path="/reports/employees" element={<EmployeeReports />} />
       </Route>
 
@@ -254,11 +264,11 @@ export const AppRoutes = () => {
         <Route path="/admin/budget-updates" element={<BudgetUpdates />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} moduleKey="settings" superAdminOnly />}>
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} moduleKey="settings" superAdminOnly />}>
         <Route path="/audit-log" element={<AuditLog />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} moduleKey="settings" />}>
+      <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']} moduleKey="settings" />}>
         <Route path="/ai-insights" element={<AIInsights />} />
         <Route path="/projects/create" element={<CreateProject />} />
         <Route path="/products/add" element={<AddProduct />} />

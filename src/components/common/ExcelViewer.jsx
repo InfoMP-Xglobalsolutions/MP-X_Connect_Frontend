@@ -5,7 +5,7 @@ import {
   Download,
   Search,
   Table as TableIcon
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from './Button';
 
 /**

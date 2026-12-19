@@ -18,7 +18,7 @@ import {
   FileText,
   Trash2,
   Layers,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 export const TransactionDetailModal = ({
   isOpen,

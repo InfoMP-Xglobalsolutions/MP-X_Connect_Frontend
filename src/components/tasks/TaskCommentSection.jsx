@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
-import { Send, AtSign, MessageSquare, Trash2, Paperclip, X, Image as ImageIcon, Pencil, Check } from 'lucide-react';
+import { Send, AtSign, MessageSquare, Trash2, Paperclip, X, Image as ImageIcon, Pencil, Check } from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import Button from '../common/Button';
 import { employeeService } from '../../services/employeeService';
@@ -180,13 +180,13 @@ export const TaskCommentSection = ({
 
     if (reduxEmployees && reduxEmployees.length > 0) {
       reduxEmployees.forEach((e) => {
-        addPerson(e.name, e.jobRole || e.role || 'Staff', e.corporate_email || e.email || '');
+        addPerson(e.name, e.jobRole || e.role || 'Employee', e.corporate_email || e.email || '');
       });
       setMentionList([...list]);
     } else {
       employeeService.getEmployees().then((emps) => {
         (emps || []).forEach((e) => {
-          addPerson(e.name, e.jobRole || e.role || 'Staff', e.corporate_email || e.email || '');
+          addPerson(e.name, e.jobRole || e.role || 'Employee', e.corporate_email || e.email || '');
         });
         setMentionList([...list]);
       }).catch(() => {
@@ -243,7 +243,7 @@ export const TaskCommentSection = ({
 
     onPostComment({
       message: finalMessage,
-      author: currentUser?.name || currentUser?.full_name || currentUser?.email || 'Staff Member',
+      author: currentUser?.name || currentUser?.full_name || currentUser?.email || 'Employee',
       image_url: selectedImage ? selectedImage.dataUrl : null,
     });
     setMessage('');

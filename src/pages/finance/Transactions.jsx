@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Plus, Download } from 'lucide-react';
+import { Plus, Download } from '@/icons/pageIcons';
 import TransactionTable from '../../components/finance/TransactionTable';
 import ExpenseForm from '../../components/finance/ExpenseForm';
 import SearchBar from '../../components/common/SearchBar';

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Calendar, CheckCircle2, Clock, Eye, Edit2, Trash2, ShieldCheck, FolderKanban, ArrowRight, MessageSquare, AlertTriangle } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Eye, Edit2, Trash2, ShieldCheck, FolderKanban, ArrowRight, MessageSquare, AlertTriangle } from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import Badge from '../common/Badge';
 import Modal from '../common/Modal';

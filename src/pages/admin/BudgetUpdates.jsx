@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { IndianRupee, Calendar, User, TrendingUp, Filter, Shield, Users } from 'lucide-react';
+import { IndianRupee, Calendar, User, TrendingUp, Filter, Shield, Users } from '@/icons/pageIcons';
 import { projectService } from '../../services/projectService';
 import { setProjects } from '../../store/slices/projectSlice';
 import Button from '../../components/common/Button';

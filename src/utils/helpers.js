@@ -1387,7 +1387,7 @@ export async function exportSprintLetterheadPDF({ sprintGroups, kpiMetrics, file
 
 
 
-      const roleStr = firstTask.roleName || firstTask.role_name || 'Staff Member';
+      const roleStr = firstTask.roleName || firstTask.role_name || 'Employee';
 
 
 

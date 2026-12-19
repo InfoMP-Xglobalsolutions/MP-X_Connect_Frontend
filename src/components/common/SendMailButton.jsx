@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail } from 'lucide-react';
+import { Mail } from '@/icons/pageIcons';
 
 export const SendMailButton = ({ onSend, className = '', label = 'Send Mail' }) => {
   const handleClick = () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Inbox } from 'lucide-react';
+import { Inbox } from '@/icons/pageIcons';
 import Button from './Button';
 import { cn } from '../../utils/cn';
 

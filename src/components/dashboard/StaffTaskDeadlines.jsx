@@ -9,7 +9,7 @@ import {
   CheckCircle,
   Briefcase,
   AlertTriangle,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 
 export const StaffTaskDeadlines = ({

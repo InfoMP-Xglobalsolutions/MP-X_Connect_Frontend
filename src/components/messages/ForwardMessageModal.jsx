@@ -12,7 +12,7 @@ import {
   Archive,
   Loader2,
   X,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Modal from '../common/Modal';
 import Avatar from '../common/Avatar';
 import messageService from '../../services/messageService';

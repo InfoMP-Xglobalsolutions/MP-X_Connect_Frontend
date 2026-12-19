@@ -131,6 +131,28 @@ const DEFAULT_PERMISSIONS = {
     profile: true,
     settings: false,
   },
+  ADMIN: {
+    dashboard: true,
+    employees: true,
+    attendance: true,
+    leave: true,
+    leave_approval: true,
+    tasks: true,
+    sprint: true,
+    kanban: true,
+    projects: true,
+    customers: true,
+    finance: true,
+    products: true,
+    services: true,
+    salary: true,
+    reports: true,
+    calendar: true,
+    messages: true,
+    notifications: true,
+    profile: true,
+    settings: true,
+  },
 };
 
 const PermissionContext = createContext();
@@ -192,7 +214,7 @@ export const PermissionProvider = ({ children }) => {
       formattedRole = 'TL';
     }
     
-    // Super Admin and Admin always have full access
+    // Super Admin and Admin have the same app module access.
     if (formattedRole === 'SUPER_ADMIN' || formattedRole === 'ADMIN') {
       return true;
     }

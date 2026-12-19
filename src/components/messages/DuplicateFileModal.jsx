@@ -19,7 +19,7 @@ import {
   // CHANGES
   Check,
 // CHANGES
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 // CHANGES
 const getFileBadgeInfo = (filename = '', fileType = '') => {

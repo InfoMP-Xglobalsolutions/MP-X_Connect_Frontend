@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Mail, Phone, MapPin, Building, ShieldCheck, Camera, Key, Clock, Upload, Trash2 } from 'lucide-react';
+import { Mail, Phone, MapPin, Building, ShieldCheck, Camera, Key, Clock, Upload, Trash2 } from '@/icons/pageIcons';
 import Avatar from '../../components/common/Avatar';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
@@ -12,6 +12,8 @@ import api from '../../services/api';
 export const Profile = () => {
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
+  const normalizedRole = String(user?.role || '').trim().toUpperCase().replace(/[ -]+/g, '_');
+  const isSelfServiceRole = ['EMPLOYEE', 'MANAGER', 'PROJECT_MANAGER'].includes(normalizedRole);
 
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -46,6 +48,35 @@ export const Profile = () => {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!isSelfServiceRole) return;
+    let active = true;
+    api.get('/api/employees/me/profile')
+      .then((details) => {
+        if (!active || !details) return;
+        setFormData((prev) => ({
+          ...prev,
+          name: details.full_name || details.name || prev.name,
+          email: details.corporate_email || details.email || prev.email,
+          title: details.job_role || details.position || prev.title,
+          department: details.department || prev.department,
+          phone: details.contact_phone || prev.phone,
+          location: details.location || prev.location,
+          avatar: details.avatar || prev.avatar,
+        }));
+      })
+      .catch((error) => console.warn('Unable to load employee profile details:', error));
+    return () => { active = false; };
+  }, [isSelfServiceRole]);
+
+  const saveSelfAvatar = async (avatar) => {
+    const response = await api.put('/api/employees/me/profile/avatar', { avatar });
+    const savedAvatar = response?.employee?.avatar ?? avatar;
+    setFormData((prev) => ({ ...prev, avatar: savedAvatar || '' }));
+    dispatch(updateUserProfile({ avatar: savedAvatar || '' }));
+    return savedAvatar;
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -54,22 +85,28 @@ export const Profile = () => {
 
     try {
       const compressedAvatar = await processAndCompressImage(file);
-      setFormData((prev) => ({ ...prev, avatar: compressedAvatar }));
+      if (isSelfServiceRole) {
+        await saveSelfAvatar(compressedAvatar);
+      } else {
+        setFormData((prev) => ({ ...prev, avatar: compressedAvatar }));
+      }
       setPhotoError('');
     } catch (err) {
       console.error('Profile photo upload error:', err);
-      const errMsg = err?.message || 'Failed to process selected image';
+      const errMsg = err?.message || 'Failed to update profile photo';
       setPhotoError(errMsg);
-      alert(errMsg);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const handleRemoveAvatar = () => {
-    setFormData((prev) => ({ ...prev, avatar: '' }));
-    setPhotoError('');
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+  const handleRemoveAvatar = async () => {
+    try {
+      if (isSelfServiceRole) await saveSelfAvatar('');
+      else setFormData((prev) => ({ ...prev, avatar: '' }));
+      setPhotoError('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err) {
+      setPhotoError(err?.message || 'Failed to remove profile photo');
     }
   };
 
@@ -80,6 +117,7 @@ export const Profile = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (isSelfServiceRole) return;
     dispatch(updateUserProfile(formData));
     try {
       const empId = user?.empId || user?.employee_id || user?.id;
@@ -88,7 +126,7 @@ export const Profile = () => {
           employee_id: empId,
           full_name: formData.name,
           corporate_email: formData.email,
-          job_role: formData.title || user?.role || 'Staff',
+          job_role: formData.title || user?.role || 'Employee',
           department: formData.department || 'Executive Administration',
           contact_phone: formData.phone || '',
           location: formData.location || '',
@@ -137,7 +175,7 @@ export const Profile = () => {
 
           <div className="space-y-1 text-center sm:text-left flex-1">
             <h3 className="text-xl font-medium text-slate-900 dark:text-slate-100">{user?.name}</h3>
-            <p className="text-sm font-semibold text-primary-600 dark:text-primary-400">{user?.title}</p>
+            <p className="text-sm font-semibold text-primary-600 dark:text-primary-400">{user?.title || user?.job_role || user?.role}</p>
 
             {/* Upload Option Controls (revealed on camera click) */}
             {showUploadOption && (
@@ -181,6 +219,7 @@ export const Profile = () => {
               name="name"
               value={formData.name}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="e.g. Alex Morgan"
               required
             />
@@ -190,6 +229,7 @@ export const Profile = () => {
               type="email"
               value={formData.email}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="e.g. alex@mp-xglobal.com"
               required
             />
@@ -198,6 +238,7 @@ export const Profile = () => {
               name="title"
               value={formData.title}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="e.g. Chief Executive & Super Administrator"
             />
             <Input
@@ -205,6 +246,7 @@ export const Profile = () => {
               name="department"
               value={formData.department}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="e.g. Executive Administration"
             />
             <Input
@@ -212,6 +254,7 @@ export const Profile = () => {
               name="phone"
               value={formData.phone}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="+1 (555) 019-9000"
             />
             <Input
@@ -219,23 +262,25 @@ export const Profile = () => {
               name="location"
               value={formData.location}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="e.g. Global HQ"
             />
           </div>
 
-          <div className="space-y-1.5">
+          {!isSelfServiceRole && <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Executive Bio</label>
             <textarea
               name="bio"
               rows="3"
               value={formData.bio}
               onChange={handleChange}
+              disabled={isSelfServiceRole}
               placeholder="Full master control over workforce, finance, client portfolios, security, and credentials provisioning."
               className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
             />
-          </div>
+          </div>}
 
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+          {!isSelfServiceRole && <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
             {saved ? (
               <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                 ✓ Profile changes successfully saved!
@@ -244,12 +289,12 @@ export const Profile = () => {
             <Button variant="primary" size="md" type="submit">
               Save Profile Changes
             </Button>
-          </div>
+          </div>}
         </form>
       </div>
 
       {/* Security & Password Card */}
-      <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800 space-y-4">
+      {!isSelfServiceRole && <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -282,13 +327,13 @@ export const Profile = () => {
             Active
           </span>
         </div>
-      </div>
+      </div>}
 
-      <UpdatePasswordModal
+      {!isSelfServiceRole && <UpdatePasswordModal
         isOpen={isPassModalOpen}
         onClose={() => setIsPassModalOpen(false)}
         userEmail={user?.email || user?.username}
-      />
+      />}
     </div>
   );
 };

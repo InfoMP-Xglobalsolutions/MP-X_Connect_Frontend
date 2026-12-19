@@ -5,7 +5,7 @@ import {
   Lock,
   Mail,
   Clock,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 export const AboutSettings = () => {
   const [activeSection, setActiveSection] = useState('privacy'); // 'privacy' | 'terms' | 'support'
@@ -62,7 +62,7 @@ export const AboutSettings = () => {
             </p>
             <h4 className="font-bold text-slate-900 dark:text-slate-100">3. Role-Based Access Control (RBAC)</h4>
             <p className="text-slate-500 dark:text-slate-400">
-              Every data access request is validated against strict role permissions, ensuring staff only access information strictly within their authorized departmental purview.
+              Every data access request is validated against strict role permissions, ensuring employees access only information within their authorized departmental purview.
             </p>
           </div>
         </div>
@@ -106,7 +106,7 @@ export const AboutSettings = () => {
               </h3>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              Need assistance with provisioning, payroll configuration, or report generation? Our engineering and IT support staff are available to assist you.
+              Need assistance with provisioning, payroll configuration, or report generation? Our engineering and IT support team is available to assist you.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">

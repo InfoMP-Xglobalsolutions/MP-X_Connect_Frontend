@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Minus } from '@/icons/pageIcons';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 export const FinanceCard = ({

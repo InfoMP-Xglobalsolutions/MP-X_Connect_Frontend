@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 export const Select = ({
@@ -10,6 +10,7 @@ export const Select = ({
   placeholder,
   className = '',
   labelClassName = '',
+  menuPlacement = 'bottom',
   id,
   required = false,
   action,
@@ -30,7 +31,7 @@ export const Select = ({
 
   const normalizedOptions = options.map((opt) =>
     typeof opt === 'object'
-      ? { value: opt.value, label: opt.label, disabled: Boolean(opt.disabled) }
+      ? { value: opt.value, label: opt.label, disabled: Boolean(opt.disabled), className: opt.className || '' }
       : { value: opt, label: String(opt), disabled: false }
   );
 
@@ -85,13 +86,13 @@ export const Select = ({
           title={title}
           onClick={() => !disabled && setIsOpen((prev) => !prev)}
           className={cn(
-            'w-full flex items-center justify-between text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 transition-colors duration-200 focus:outline-none focus:ring-0 focus:border-primary-500 cursor-pointer disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:cursor-not-allowed',
+            'w-full flex items-center justify-between text-left rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 transition-colors duration-200 focus:outline-none focus:ring-0 focus:border-primary-500 cursor-pointer disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:cursor-not-allowed',
             action ? 'pr-14' : 'pr-9',
             error && 'border-rose-500 focus:ring-0 focus:border-rose-500',
             className
           )}
         >
-          <span className={cn('truncate', !selectedOption && placeholder && 'text-slate-400 dark:text-slate-500')}>
+          <span className={cn('truncate', !selectedOption && placeholder && 'text-slate-400 dark:text-slate-500', selectedOption?.className)}>
             {displayLabel}
           </span>
         </button>
@@ -106,7 +107,10 @@ export const Select = ({
         {isOpen && (
           <ul
             role="listbox"
-            className="absolute left-0 right-0 top-full mt-1 w-full max-w-full max-h-60 overflow-y-auto z-50 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 text-xs sm:text-[13px]"
+            className={cn(
+              'absolute left-0 right-0 w-full max-w-full max-h-60 overflow-y-auto z-50 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1 text-xs sm:text-[13px]',
+              menuPlacement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
+            )}
           >
             {placeholder && (
               <li
@@ -139,7 +143,7 @@ export const Select = ({
                       : isSelected
                       ? 'bg-primary-50 text-primary-700 font-medium cursor-pointer dark:bg-primary-900/30 dark:text-primary-300'
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
-                  )}
+                  , opt.className)}
                 >
                   <span className="truncate">{opt.label}</span>
                   {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-primary-600 dark:text-primary-400" />}

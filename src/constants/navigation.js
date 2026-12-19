@@ -15,7 +15,7 @@ export const NAVIGATION_ITEMS = [
     icon: 'BarChart3',
     badge: 'Pro',
     moduleKey: 'reports',
-    roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'],
+    roles: ['SUPER_ADMIN', 'ADMIN'],
   },
   {
     id: 'ai-insights',
@@ -35,10 +35,12 @@ export const NAVIGATION_ITEMS = [
     roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'],
     children: [
       { id: 'all-employees', label: 'All Employees', path: '/employees', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
+      { id: 'employee-requests', label: 'Employee Requests', path: '/employees/requests', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'add-employee', label: 'Add Employee', path: '/employees/add', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
       { id: 'attendance', label: 'Attendance', path: '/employees/attendance', moduleKey: 'attendance', roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'leave', label: 'Leave Requests', path: '/employees/leave', moduleKey: 'leave', roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'performance', label: 'Performance', path: '/employees/performance', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
+      { id: 'employee-history', label: 'Employee History', path: '/employees/history', moduleKey: 'employees', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'TL', 'TEAM_LEAD'] },
     ],
   },
   {
@@ -156,7 +158,7 @@ export const NAVIGATION_ITEMS = [
     roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'],
     children: [
       { id: 'all-reports', label: 'Reports Hub', path: '/reports', moduleKey: 'reports', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'] },
-      { id: 'financial-reports', label: 'Financial Reports', path: '/reports/financial', moduleKey: 'reports', roles: ['SUPER_ADMIN', 'ADMIN', 'HR'] },
+      { id: 'financial-reports', label: 'Financial Reports', path: '/reports/financial', moduleKey: 'finance', roles: ['SUPER_ADMIN', 'ADMIN', 'HR'] },
       { id: 'employee-reports', label: 'Employee Reports', path: '/reports/employees', moduleKey: 'reports', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR'] },
       { id: 'project-reports-link', label: 'Project Reports', path: '/reports/projects', moduleKey: 'reports', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'TL'] },
       { id: 'customer-reports', label: 'Client Reports', path: '/reports/customers', moduleKey: 'reports', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
@@ -178,7 +180,7 @@ export const NAVIGATION_ITEMS = [
     path: '/audit-log',
     icon: 'FileWarning',
     moduleKey: 'settings',
-    roles: ['SUPER_ADMIN'],
+    roles: ['SUPER_ADMIN', 'ADMIN'],
   },
   {
     id: 'settings',
@@ -186,14 +188,14 @@ export const NAVIGATION_ITEMS = [
     path: '/settings',
     icon: 'Settings',
     moduleKey: 'settings',
-    roles: ['SUPER_ADMIN'],
+    roles: ['SUPER_ADMIN', 'ADMIN'],
     children: [
-      { id: 'settings-general', label: 'General', path: '/settings/general', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
-      { id: 'settings-appearance', label: 'Appearance', path: '/settings/appearance', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
-      { id: 'settings-security', label: 'Security & 2FA', path: '/settings/security', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
-      { id: 'settings-notifications', label: 'Notifications', path: '/settings/notifications', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
-      { id: 'settings-roles', label: 'Roles & Permissions', path: '/settings/roles', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
-      { id: 'settings-integrations', label: 'Integrations', path: '/settings/integrations', moduleKey: 'settings', roles: ['SUPER_ADMIN'] },
+      { id: 'settings-general', label: 'General', path: '/settings/general', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'settings-appearance', label: 'Appearance', path: '/settings/appearance', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'settings-security', label: 'Security & 2FA', path: '/settings/security', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'settings-notifications', label: 'Notifications', path: '/settings/notifications', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'settings-roles', label: 'Roles & Permissions', path: '/settings/roles', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'settings-integrations', label: 'Integrations', path: '/settings/integrations', moduleKey: 'settings', roles: ['SUPER_ADMIN', 'ADMIN'] },
     ]
   },
 ];

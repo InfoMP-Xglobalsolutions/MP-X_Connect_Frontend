@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Mail, Phone, MapPin, Calendar, IndianRupee, Award, CheckCircle2, Key, Shield, FolderKanban, CheckSquare, ShieldCheck, Clock } from 'lucide-react';
+import { Mail, Phone, MapPin, Calendar, IndianRupee, Award, CheckCircle2, Key, Shield, FolderKanban, CheckSquare, ShieldCheck, Clock } from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
@@ -12,6 +12,7 @@ import { resetEmployeePassword } from '../../store/slices/employeeSlice';
 import { projectService } from '../../services/projectService';
 import { taskService } from '../../services/taskService';
 import { usePermissions } from '../../context/PermissionContext';
+import { getEmploymentStatusBadgeClass } from '../../utils/employmentStatusStyles';
 
 export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
   const dispatch = useDispatch();
@@ -179,33 +180,34 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
   if (!employee) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       {/* Top Banner & Header */}
-      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
+      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 text-center sm:text-left min-w-0">
         <Avatar src={employee.avatar} name={employee.name} size="xl" status="online" />
-        <div className="space-y-1 flex-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
+        <div className="space-y-1 flex-1 min-w-0 w-full">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="min-w-0">
               <h3 className="text-xl font-medium text-slate-900 dark:text-slate-100">{employee.name}</h3>
               <p className="text-sm font-semibold text-primary-600 dark:text-primary-400">{employee.role}</p>
+              {employee.position && <p className="text-sm text-slate-500 dark:text-slate-400">{employee.position}</p>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center sm:justify-end gap-2 flex-wrap max-w-full">
               <Badge variant={employee.role === 'SUPER_ADMIN' ? 'primary' : 'success'} size="md">
-                Role: {employee.role || 'Staff Member'}
+                Role: {employee.role || 'Employee'}
               </Badge>
-              <Badge variant={employee.status === 'active' ? 'success' : 'warning'} size="md">
+              <Badge variant="neutral" size="md" className={getEmploymentStatusBadgeClass(employee.status)}>
                 {employee.status}
               </Badge>
             </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
             {employee.department ? `${employee.department} Division • ` : ''}ID: {employee.id}
           </p>
         </div>
       </div>
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-3">
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-center">
           <span className="text-[10px] font-semibold uppercase text-slate-400">KPI Score</span>
           <p className="text-lg font-extrabold text-primary-600 dark:text-primary-400">
@@ -227,15 +229,6 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
           </span>
         </div>
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-center">
-          <span className="text-[10px] font-semibold uppercase text-slate-400">Compensation</span>
-          <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-            {employee.salary ? `${employee.salary} LPA` : 'N/A'}
-          </p>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">
-            {employee.salary ? 'Annual LPA' : 'Not Configured'}
-          </span>
-        </div>
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-center">
           <span className="text-[10px] font-semibold uppercase text-slate-400">Join Date</span>
           <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 mt-1">
             {employee.joinDate || (employee.createdAt ? employee.createdAt.split('T')[0] : 'N/A')}
@@ -247,39 +240,39 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
       </div>
 
       {/* Details list */}
-      <div className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-3 text-xs">
-        <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+      <div className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 sm:p-4 space-y-3 text-xs min-w-0">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
           <span className="text-slate-400 flex items-center gap-2"><Mail className="w-3.5 h-3.5" /> Corporate Email</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.email}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 min-w-0 break-all min-[480px]:text-right">{employee.email}</span>
         </div>
         {employee.personalEmail && (
-          <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+          <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
             <span className="text-slate-400 flex items-center gap-2"><Mail className="w-3.5 h-3.5" /> Personal Email</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.personalEmail}</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200 min-w-0 break-all min-[480px]:text-right">{employee.personalEmail}</span>
           </div>
         )}
-        <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
           <span className="text-slate-400 flex items-center gap-2"><Key className="w-3.5 h-3.5" /> Portal Login ID</span>
-          <span className="font-mono font-bold text-primary-600 dark:text-cyan-400">{employee.loginEmail || employee.email}</span>
+          <span className="font-mono font-bold text-primary-600 dark:text-cyan-400 min-w-0 break-all min-[480px]:text-right">{employee.loginEmail || employee.email}</span>
         </div>
-        <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
           <span className="text-slate-400 flex items-center gap-2"><Phone className="w-3.5 h-3.5" /> Phone</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.phone || 'N/A'}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words min-[480px]:text-right">{employee.phone || 'N/A'}</span>
         </div>
-        <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
           <span className="text-slate-400 flex items-center gap-2"><MapPin className="w-3.5 h-3.5" /> Office Location</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">{employee.location || 'N/A'}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200 break-words min-[480px]:text-right">{[employee.location, employee.country].filter(Boolean).join(', ') || 'N/A'}</span>
         </div>
-        <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
           <span className="text-slate-400 flex items-center gap-2"><Calendar className="w-3.5 h-3.5" /> Joining Date</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
+          <span className="font-semibold text-slate-800 dark:text-slate-200 min-[480px]:text-right">
             {employee.joinDate || (employee.createdAt ? employee.createdAt.split('T')[0] : 'N/A')}
           </span>
         </div>
         {employee.totalAttendanceDays > 0 && (
-          <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
+          <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 py-2 border-b border-slate-100 dark:border-slate-800/60">
             <span className="text-slate-400 flex items-center gap-2"><CheckCircle2 className="w-3.5 h-3.5" /> This Month Attendance</span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-semibold text-slate-800 dark:text-slate-200 min-[480px]:text-right">
               {employee.presentDays || 0} / {employee.totalAttendanceDays} Working Days ({employee.attendanceRate}%)
             </span>
           </div>
@@ -302,9 +295,9 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
             </div>
           </div>
         )}
-        <div className="flex items-center justify-between py-1">
+        <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between gap-1.5 py-1">
           <span className="text-slate-400 flex items-center gap-2"><Shield className="w-3.5 h-3.5" /> Allowed Modules</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
+          <span className="font-semibold text-slate-800 dark:text-slate-200 min-w-0 min-[480px]:max-w-[70%] break-words min-[480px]:text-right">
             {allowedModulesList.join(', ')}
           </span>
         </div>
@@ -331,10 +324,10 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
               const projReviewer = proj.reviewerName || proj.reviewer || 'Unassigned';
               return (
                 <div key={proj.id} className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 space-y-2.5 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-mono font-bold text-slate-400">{proj.id}</span>
-                      <h5 className="text-xs font-medium text-slate-900 dark:text-slate-100">{proj.title}</h5>
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono font-bold text-slate-400 break-all">{proj.id}</span>
+                      <h5 className="text-xs font-medium text-slate-900 dark:text-slate-100 break-words">{proj.title}</h5>
                       <p className="text-[11px] text-slate-500">{proj.client}</p>
                     </div>
                     <Badge variant={proj.status === 'completed' ? 'success' : proj.status === 'in_progress' ? 'primary' : 'warning'} size="sm">
@@ -352,7 +345,7 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-[11px]">
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px]">
                     <div className="text-slate-500">
                       Lead: <span className="font-semibold text-slate-700 dark:text-slate-300">{proj.lead || 'Unassigned'}</span>
                     </div>
@@ -413,8 +406,8 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex items-center sm:justify-end gap-2 sm:gap-3 min-w-0 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <Badge variant={tsk.priority === 'urgent' ? 'danger' : tsk.priority === 'high' ? 'warning' : 'neutral'} size="sm">
                         {tsk.priority}
                       </Badge>
@@ -423,7 +416,7 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
                       </Badge>
                     </div>
 
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded-lg">
+                    <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded-lg max-w-full">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Reviewer: {taskReviewer}</span>
                     </div>
@@ -437,7 +430,7 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
 
       {/* Leave Dates & Time Off Section */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <h4 className="text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-amber-500" />
             Leave Dates & Records ({employeeLeaves.length})
@@ -508,16 +501,17 @@ export const EmployeeProfile = ({ employee, onEdit, onClose }) => {
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
         <Button
           variant="outline"
           size="sm"
           icon={Key}
+          className="w-full sm:w-auto"
           onClick={() => setIsCredModalOpen(true)}
         >
           View / Copy Login Credentials
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
           {onClose && (
             <Button variant="secondary" size="sm" onClick={onClose}>
               Close

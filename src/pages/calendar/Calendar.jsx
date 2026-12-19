@@ -34,7 +34,7 @@ import {
   Mail,
   Send,
   Check,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import { openProviderMailCompose } from '../../utils/projectMailTemplates';
 
 const parseLocalDate = (dateStr) => {
@@ -292,7 +292,7 @@ export const Calendar = () => {
         });
       }
 
-      const empName = l.employeeName || l.employee_name || l.name || 'Staff Member';
+      const empName = l.employeeName || l.employee_name || l.name || 'Employee';
       const lType = l.type || l.leave_type || 'Leave';
       const displayType = lType ? (lType.toLowerCase().includes('leave') ? lType : `${lType} Leave`) : 'Approved Leave';
 
@@ -369,7 +369,7 @@ export const Calendar = () => {
       const payload = {
         ...data,
         creator_role: user?.role || 'SUPER_ADMIN',
-        creator_name: user?.name || (user?.role === 'EMPLOYEE' ? 'Staff Member' : 'Admin'),
+        creator_name: user?.name || (user?.role === 'EMPLOYEE' ? 'Employee' : 'Admin'),
       };
       const created = await calendarService.createCalendarEvent(payload);
       setEvents((prev) => {

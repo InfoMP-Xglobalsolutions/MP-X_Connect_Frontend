@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { ArrowLeft, Compass, Sparkles } from 'lucide-react';
+import { ArrowLeft, Compass, Sparkles } from '@/icons/pageIcons';
 import Logo from '../../components/common/Logo';
 
 export const NotFound = () => {

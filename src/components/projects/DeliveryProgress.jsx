@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 
 export const DeliveryProgress = ({ project, onSaveProgress }) => {

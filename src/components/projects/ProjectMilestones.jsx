@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Circle, Clock } from 'lucide-react';
+import { CheckCircle2, Circle, Clock } from '@/icons/pageIcons';
 
 export const ProjectMilestones = ({ milestones = [], onToggleMilestone }) => {
   return (

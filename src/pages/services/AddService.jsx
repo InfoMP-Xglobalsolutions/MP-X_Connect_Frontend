@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { Menu } from 'lucide-react';
+import { Menu } from '@/icons/pageIcons';
 import ServiceForm from '../../components/services/ServiceForm';
 import { addService } from '../../store/slices/serviceSlice';
 import { serviceService } from '../../services/serviceService';

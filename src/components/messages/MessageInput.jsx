@@ -16,7 +16,7 @@ import {
   Info,
   // CHANGES
   Laptop,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import EmojiPicker from './EmojiPicker';
 import MentionDropdown from './MentionDropdown';
 import { findMentionQuery, insertMention } from '../../utils/mentionHelper';

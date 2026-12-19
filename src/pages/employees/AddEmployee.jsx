@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import EmployeeForm from '../../components/employees/EmployeeForm';
 import CredentialsModal from '../../components/employees/CredentialsModal';
+import Modal from '../../components/common/Modal';
 import { addEmployee, resetEmployeePassword } from '../../store/slices/employeeSlice';
 import { usePermissions } from '../../context/PermissionContext';
 import { generateNextEmployeeId } from '../../utils/helpers';
@@ -17,17 +18,20 @@ export const AddEmployee = () => {
   const employeesList = useSelector((state) => state.employees?.employees) || EMPTY_ARRAY;
   const userRole = (user?.role || '').toUpperCase();
   const isAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
+  const isManager = userRole === 'MANAGER';
+  const canSubmitEmployee = isAdmin || isManager;
 
   const [createdEmployee, setCreatedEmployee] = useState(null);
+  const [submittedRequest, setSubmittedRequest] = useState(null);
   const { permissions } = usePermissions();
 
   useEffect(() => {
-    if (!isAdmin) {
+    if (!canSubmitEmployee) {
       navigate('/unauthorized', { replace: true });
     }
-  }, [isAdmin, navigate]);
+  }, [canSubmitEmployee, navigate]);
 
-  if (!isAdmin) {
+  if (!canSubmitEmployee) {
     return null;
   }
 
@@ -44,8 +48,10 @@ export const AddEmployee = () => {
       personal_email: (data.personalEmail || data.personal_email || '').trim(),
       job_role: data.role,
       department: data.department,
+      position: data.position,
       contact_phone: data.phone || '',
       location: data.location || '',
+      country: data.country || '',
       annual_salary: Number(data.salary) || 0,
       employment_status: data.status || 'Active',
       avatar: data.avatar || '',
@@ -54,6 +60,11 @@ export const AddEmployee = () => {
     try {
       const result = await api.post('/api/employees/', payload);
       console.log("Employee created successfully:", result);
+
+      if (isManager) {
+        setSubmittedRequest(result.employee || payload);
+        return;
+      }
 
       let roleKey = (data.role || "Employee").toUpperCase();
       if (roleKey === 'TEAM_LEAD') {
@@ -122,7 +133,7 @@ export const AddEmployee = () => {
     <div className="w-full max-w-7xl mx-auto space-y-5 animate-fade-in pb-12">
       <div>
         <h1 className="text-base sm:text-lg lg:text-xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-          Onboard New Staff Member
+          {isManager ? 'Request New Employee' : 'Onboard New Employee'}
         </h1>
       </div>
 
@@ -131,7 +142,31 @@ export const AddEmployee = () => {
         onCancel={() => navigate('/employees')}
       />
 
-      {/* Credentials Modal automatically displayed AFTER staff member is created */}
+      <Modal
+        isOpen={!!submittedRequest}
+        onClose={() => navigate('/employees')}
+        title="Employee request submitted"
+        subtitle="Your request has been sent to the Admin for approval."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-5 p-5 sm:p-6">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+            <p className="font-semibold">{submittedRequest?.full_name || 'Employee'} added to the approval queue.</p>
+            <p className="mt-1">Login access and credentials will be sent after the Admin approves this request.</p>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => navigate('/employees')}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Back to Employees
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Credentials are shown only for accounts created directly by an administrator. */}
       {createdEmployee && (
         <CredentialsModal
           isOpen={!!createdEmployee}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Trash2, XCircle, CheckCircle2, Eye } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Trash2, XCircle, CheckCircle2, Eye } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { formatCurrency } from '../../utils/formatCurrency';

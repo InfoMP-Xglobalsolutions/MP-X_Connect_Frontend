@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Search, X, Smile } from 'lucide-react';
+import { Search, X, Smile } from '@/icons/pageIcons';
 import CATEGORIZED_EMOJIS, { EMOJI_CATEGORIES, searchEmojis } from '../../utils/emojiData';
 
 /**

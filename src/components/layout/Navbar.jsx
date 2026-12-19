@@ -41,7 +41,7 @@ import {
   ChevronDown,
   X,
   ArrowUpRight,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import { useSidebar } from '../../context/SidebarContext';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../hooks/useAuth';
@@ -946,7 +946,7 @@ export const Navbar = () => {
                     setSearchOpen(true);
                   }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Search reports, revenue, settings, staff, projects..."
+                  placeholder="Search reports, revenue, settings, employees, projects..."
                   className="w-full bg-white/10 border border-white/20 rounded-xl pl-10 pr-9 py-2 text-xs text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-[#7D6BF4]/50 focus:border-[#7D6BF4] focus:bg-white/15 transition-all shadow-inner"
                   autoFocus
                 />
@@ -981,7 +981,7 @@ export const Navbar = () => {
                     {searchResults.length === 0 ? (
                       <div className="p-6 text-center text-xs text-white/50 space-y-1">
                         <p className="font-semibold text-white">No matching items found</p>
-                        <p className="text-[11px]">Try searching for "reports", "revenue", "staff", or "settings"</p>
+                        <p className="text-[11px]">Try searching for "reports", "revenue", "employees", or "settings"</p>
                       </div>
                     ) : (
                       searchResults.slice(0, 8).map((item, idx) => {
@@ -1180,7 +1180,7 @@ export const Navbar = () => {
                 <p className="text-[11px] font-medium text-[#A78BFA] truncate mt-0.5">
                   {user?.role === 'SUPER_ADMIN'
                     ? 'Chief Executive & Super Administrator'
-                    : (user?.title || user?.jobTitle || user?.role || user?.department || 'Staff Member')}
+                    : (user?.title || user?.jobTitle || user?.role || user?.department || 'Employee')}
                 </p>
               </div>
 

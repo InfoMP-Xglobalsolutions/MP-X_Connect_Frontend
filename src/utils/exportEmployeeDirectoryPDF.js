@@ -212,19 +212,14 @@ export const exportEmployeeDirectoryPDF = async (employees = []) => {
   );
 
   // Table Data
-  const tableHeaders = [['#', 'Employee Name', 'Corporate Email', 'Role', 'Department', 'Location', 'Annual LPA']];
+  const tableHeaders = [['#', 'Employee Name', 'Corporate Email', 'Role', 'Department', 'Location']];
   const tableRows = employees.map((emp, idx) => [
     idx + 1,
     emp.name || emp.full_name || '',
     emp.email || emp.corporate_email || '',
-    emp.role || emp.jobTitle || emp.job_role || 'Staff Member',
+    emp.role || emp.jobTitle || emp.job_role || 'Employee',
     emp.department || 'General',
     emp.location || 'Theni',
-    emp.salary !== undefined && emp.salary !== null && emp.salary !== '' && !isNaN(emp.salary)
-      ? `${emp.salary} LPA`
-      : emp.annual_salary
-      ? `${emp.annual_salary} LPA`
-      : 'N/A',
   ]);
 
   autoTable(doc, {
@@ -251,7 +246,6 @@ export const exportEmployeeDirectoryPDF = async (employees = []) => {
     columnStyles: {
       0: { cellWidth: 8, halign: 'center' },
       1: { fontStyle: 'bold' },
-      6: { halign: 'right', fontStyle: 'bold' },
     },
     didDrawPage: () => {
       // Background / margins reserved for header and footer

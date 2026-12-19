@@ -278,7 +278,7 @@ const generatePillarsChartCanvas = (scoreRows) => {
     ctx.fillStyle = '#334155';
     ctx.font = 'bold 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'center';
-    const name = (item.fullName || item.name || 'Staff').split(' ')[0];
+    const name = (item.fullName || item.name || 'Employee').split(' ')[0];
     ctx.fillText(name, groupCenter, barBaseY + 15);
 
     ctx.fillStyle = '#94a3b8';
@@ -465,8 +465,8 @@ export const exportPerformancePDF = async (options = {}) => {
   doc.setTextColor(100, 116, 139);
   const scopeText =
     filterType === 'selected'
-      ? `Scope: Selected Workforce (${selectedCount} staff members)`
-      : `Scope: Comprehensive Workforce (${scoreRows.length} staff members)`;
+      ? `Scope: Selected Workforce (${selectedCount} employees)`
+      : `Scope: Comprehensive Workforce (${scoreRows.length} employees)`;
   doc.text(
     `Cadence: ${timeframe}  |  ${scopeText}  |  Generated: ${new Date().toLocaleDateString('en-US', {
  timeZone: 'Asia/Kolkata',      year: 'numeric',
@@ -624,7 +624,7 @@ export const exportPerformancePDF = async (options = {}) => {
 
     return [
       idx + 1,
-      row.fullName || row.name || 'Staff Member',
+      row.fullName || row.name || 'Employee',
       row.id || row.employee_id || 'N/A',
       row.department || 'General',
       `${row.attendance || 0}%`,
@@ -640,7 +640,7 @@ export const exportPerformancePDF = async (options = {}) => {
       [
         '#',
         'Employee Name',
-        'Staff ID',
+        'Employee ID',
         'Department',
         'Attendance',
         'Sprint Velocity',

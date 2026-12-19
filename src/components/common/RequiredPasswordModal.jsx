@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Modal from './Modal';
 import Button from './Button';
-import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Key, ShieldCheck, Clock, LogOut } from 'lucide-react';
+import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Key, ShieldCheck, Clock, LogOut } from '@/icons/pageIcons';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 

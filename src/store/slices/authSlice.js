@@ -228,7 +228,7 @@ const authSlice = createSlice({
           role: 'EMPLOYEE',
 
           title:
-            state.user.title || 'Staff Member',
+            state.user.title || 'Employee',
 
         };
 

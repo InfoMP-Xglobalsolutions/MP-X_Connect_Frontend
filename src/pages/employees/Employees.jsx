@@ -9,19 +9,19 @@ import EmployeeForm from '../../components/employees/EmployeeForm';
 import EmployeeProfile from '../../components/employees/EmployeeProfile';
 import CredentialsModal from '../../components/employees/CredentialsModal';
 import Modal from '../../components/common/Modal';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Pagination from '../../components/common/Pagination';
 import EmptyState from '../../components/common/EmptyState';
-import { Users, Key, RefreshCw } from 'lucide-react';
+import { Users, Key, RefreshCw } from '@/icons/pageIcons';
 import {
   setEmployees,
   setLoading,
   setError,
   addEmployee,
   updateEmployee,
-  deleteEmployee,
   resetEmployeePassword,
   setFilterDepartment,
+  setFilterRole,
+  setFilterPosition,
   setSearchQuery,
 } from '../../store/slices/employeeSlice';
 import { downloadCSV, getDatesInRange } from '../../utils/helpers';
@@ -31,6 +31,7 @@ import { exportEmployeeDirectoryPDF } from '../../utils/exportEmployeeDirectoryP
 import { usePagination } from '../../hooks/usePagination';
 import PageSkeleton from '../../components/common/PageSkeleton';
 import { usePermissions } from '../../context/PermissionContext';
+import { POSITIONS } from '../../utils/constants';
 
 export const Employees = () => {
   const dispatch = useDispatch();
@@ -109,13 +110,15 @@ export const Employees = () => {
 
             role: employee.job_role,
 
-            jobTitle: employee.job_role,
+            jobTitle: employee.position || '',
+            position: employee.position || '',
 
             department: employee.department || "",
 
             phone: employee.contact_phone || "",
 
             location: employee.location || "",
+            country: employee.country || "",
 
             salary: employee.annual_salary || 0,
 
@@ -164,7 +167,7 @@ export const Employees = () => {
     fetchEmployees();
 
   }, [dispatch]);
-  const { employees, filterDepartment, searchQuery, loading } = useSelector((state) => state.employees);
+  const { employees, filterDepartment, filterRole, filterPosition, searchQuery, loading } = useSelector((state) => state.employees);
   const user = useSelector((state) => state.auth?.user);
   const [leavesMap, setLeavesMap] = useState({});
 
@@ -258,6 +261,7 @@ export const Employees = () => {
   }, []);
   const userRole = (user?.role || '').toUpperCase();
   const isAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
+  const isManager = userRole === 'MANAGER';
 
   if (userRole === 'EMPLOYEE') {
     return <Navigate to="/unauthorized" replace />;
@@ -268,7 +272,7 @@ export const Employees = () => {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [viewingEmployee, setViewingEmployee] = useState(null);
   const [credentialsEmployee, setCredentialsEmployee] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [submittedRequest, setSubmittedRequest] = useState(null);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -401,7 +405,10 @@ export const Employees = () => {
     const matchesDept =
       filterDepartment === 'All' ||
       filterDepartment === 'All Departments' ||
-      emp.department.toLowerCase() === filterDepartment.toLowerCase();
+      String(emp.department || '').toLowerCase() === filterDepartment.toLowerCase();
+    const matchesRole = filterRole === 'All' || filterRole === 'All Roles' || String(emp.role || emp.job_role || '').toLowerCase() === filterRole.toLowerCase();
+    const empPosition = String(emp.position || emp.job_title || emp.department || '').trim();
+    const matchesPosition = filterPosition === 'All' || filterPosition === 'All Positions' || empPosition.toLowerCase() === filterPosition.toLowerCase();
 
     const q = searchQuery.toLowerCase();
     const matchesSearch =
@@ -409,10 +416,16 @@ export const Employees = () => {
       (emp.name || '').toLowerCase().includes(q) ||
       (emp.email || '').toLowerCase().includes(q) ||
       (emp.role || '').toLowerCase().includes(q) ||
-      (emp.location || '').toLowerCase().includes(q);
+      (emp.location || '').toLowerCase().includes(q) ||
+      (emp.country || '').toLowerCase().includes(q);
 
-    return matchesDept && matchesSearch;
+    return matchesDept && matchesRole && matchesPosition && matchesSearch;
   });
+
+  const uniqueValues = (values) => [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const roleOptions = uniqueValues(employees.map((emp) => emp.role || emp.job_role));
+  const departmentOptions = uniqueValues(employees.map((emp) => emp.department));
+  const positionOptions = uniqueValues([...POSITIONS, ...employees.map((emp) => emp.position || emp.job_title)]);
 
   const {
     currentPage,
@@ -424,8 +437,8 @@ export const Employees = () => {
   } = usePagination(filteredEmployees, 8);
 
   const handleCreate = async (data) => {
-    if (!isAdmin) {
-      alert('Access denied: Only administrators can add employees.');
+    if (!isAdmin && !isManager) {
+      alert('Access denied: Only administrators and managers can add employees.');
       return;
     }
 
@@ -442,9 +455,13 @@ export const Employees = () => {
 
         department: data.department,
 
+        position: data.position,
+
         contact_phone: data.phone || '',
 
         location: data.location || '',
+
+        country: data.country || '',
 
         annual_salary: Number(data.salary) || 0,
 
@@ -460,6 +477,26 @@ export const Employees = () => {
         '/api/employees/',
         employeeData
       );
+
+      if (isManager) {
+        setIsAddModalOpen(false);
+        const pendingEmployee = response.employee || {};
+        const requestView = {
+          ...data,
+          ...pendingEmployee,
+          id: pendingEmployee.employee_id || employeeData.employee_id,
+          empId: pendingEmployee.employee_id || employeeData.employee_id,
+          name: pendingEmployee.full_name || employeeData.full_name,
+          email: pendingEmployee.corporate_email || employeeData.corporate_email,
+          role: pendingEmployee.job_role || employeeData.job_role,
+          department: pendingEmployee.department || employeeData.department,
+          position: pendingEmployee.position || employeeData.position,
+          status: pendingEmployee.employment_status || 'Pending Approval',
+        };
+        dispatch(addEmployee(requestView));
+        setSubmittedRequest(requestView);
+        return;
+      }
 
       console.log(
         "Employee created successfully:",
@@ -488,13 +525,15 @@ export const Employees = () => {
 
         role: employeeData.job_role,
 
-        jobTitle: employeeData.job_role,
+        jobTitle: employeeData.position,
+        position: employeeData.position,
 
         department: employeeData.department,
 
         phone: employeeData.contact_phone,
 
         location: employeeData.location,
+        country: employeeData.country,
 
         salary: employeeData.annual_salary,
 
@@ -576,6 +615,9 @@ export const Employees = () => {
         department:
           data.department,
 
+        position:
+          data.position,
+
         contact_phone:
           data.phone ||
           data.contact_phone ||
@@ -584,11 +626,16 @@ export const Employees = () => {
         location:
           data.location || "",
 
+        country:
+          data.country || "",
+
         annual_salary:
           Number(data.salary) || 0,
 
         employment_status:
           data.status || "Active",
+
+        status_change_notes: data.statusChangeNotes || null,
 
         avatar: data.avatar || "",
         personal_email: data.personalEmail || ""
@@ -624,7 +671,8 @@ export const Employees = () => {
           personalEmail: employeeData.personal_email,
 
           role: employeeData.job_role,
-          jobTitle: employeeData.job_role,
+          jobTitle: employeeData.position,
+          position: employeeData.position,
 
           department: employeeData.department,
           phone: employeeData.contact_phone,
@@ -644,6 +692,10 @@ export const Employees = () => {
           performanceRating: updatedDetails.performance_rating || existing.performanceRating,
         })
       );
+
+      if (String(existing.status || '').trim().toLowerCase() !== String(employeeData.employment_status || '').trim().toLowerCase()) {
+        window.dispatchEvent(new CustomEvent('mpx_employee_status_updated', { detail: { employeeId } }));
+      }
 
       handleCloseEdit();
 
@@ -675,24 +727,6 @@ export const Employees = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (deletingId) {
-      try {
-        await api.delete(`/api/employees/${deletingId}`);
-        dispatch(deleteEmployee(deletingId));
-
-        // Notify other views (Attendance, Leave Management) to refresh
-        window.dispatchEvent(new CustomEvent('mpx_attendance_updated'));
-        window.dispatchEvent(new CustomEvent('mpx_leaves_updated'));
-
-        setDeletingId(null);
-      } catch (error) {
-        console.error('Delete employee failed:', error);
-        alert(error.message || 'Failed to delete employee');
-      }
-    }
-  };
-
   const handleExportPDF = async () => {
     await exportEmployeeDirectoryPDF(filteredEmployees);
   };
@@ -705,12 +739,13 @@ export const Employees = () => {
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-              Employee Directory & Credential Provisioning
+              Workforce & Access Management
             </h1>
           </div>
+          {isAdmin && <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white" onClick={() => setIsAddModalOpen(true)}>Add Employee</button>}
         </div>
       </div>
 
@@ -720,6 +755,13 @@ export const Employees = () => {
         onSearchChange={(val) => dispatch(setSearchQuery(val))}
         department={filterDepartment}
         onDepartmentChange={(val) => dispatch(setFilterDepartment(val))}
+        role={filterRole}
+        onRoleChange={(val) => dispatch(setFilterRole(val))}
+        roles={roleOptions}
+        position={filterPosition}
+        onPositionChange={(val) => dispatch(setFilterPosition(val))}
+        positions={positionOptions}
+        departments={departmentOptions}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onExportPDF={handleExportPDF}
@@ -731,8 +773,8 @@ export const Employees = () => {
           icon={Users}
           title="No employees found"
           description={
-            isAdmin
-              ? "Provision your first staff member to generate their portal login credentials."
+            (isAdmin || isManager)
+              ? "Provision your first employee to generate their portal login credentials."
               : "No employee records found matching your filters."
           }
           actionLabel={isAdmin ? "Provision New Employee" : undefined}
@@ -744,7 +786,6 @@ export const Employees = () => {
             employees={paginatedData}
             onView={(emp) => setViewingEmployee(emp)}
             onEdit={(emp) => setEditingEmployee(emp)}
-            onDelete={(id) => setDeletingId(id)}
             onCredentials={(emp) => setCredentialsEmployee(emp)}
           />
           <Pagination
@@ -764,7 +805,6 @@ export const Employees = () => {
                 employee={emp}
                 onView={(item) => setViewingEmployee(item)}
                 onEdit={(item) => setEditingEmployee(item)}
-                onDelete={(id) => setDeletingId(id)}
                 onCredentials={(item) => setCredentialsEmployee(item)}
               />
             ))}
@@ -780,11 +820,11 @@ export const Employees = () => {
       )}
 
       {/* Add Employee Modal */}
-      {isAdmin && (
+      {(isAdmin || isManager) && (
         <Modal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
-          title="Provision New Employee Member"
+          title={isManager ? "Submit Employee for Approval" : "Provision New Employee Member"}
         >
           <EmployeeForm
             onSubmit={handleCreate}
@@ -797,6 +837,7 @@ export const Employees = () => {
       <Modal
         isOpen={!!editingEmployee}
         onClose={handleCloseEdit}
+        closeOnBackdropClick={false}
         title="Edit Employee & Access"
         subtitle={`Updating record for ${editingEmployee?.name || editingEmployee?.full_name || ''}`}
       >
@@ -807,18 +848,36 @@ export const Employees = () => {
         />
       </Modal>
 
-      {/* View Profile Modal */}
+      <Modal
+        isOpen={!!submittedRequest}
+        onClose={() => setSubmittedRequest(null)}
+        title="Employee request submitted"
+        subtitle="Your request has been sent to the Admin for approval."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-5 p-5 sm:p-6">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+            <p className="font-semibold">{submittedRequest?.name || 'Employee'} added to the approval queue.</p>
+            <p className="mt-1">Login access and credentials will be sent after the Admin approves this request.</p>
+          </div>
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setSubmittedRequest(null)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Done</button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Employee Profile Modal */}
       <Modal
         isOpen={!!viewingEmployee}
         onClose={() => setViewingEmployee(null)}
         title="Employee Profile"
-        maxWidth="max-w-2xl"
+        maxWidth="max-w-4xl"
       >
         <EmployeeProfile
           employee={viewingEmployee}
           onEdit={(emp) => {
             setViewingEmployee(null);
-            setEditingEmployee(emp);
+            setEditingEmployee(emp || viewingEmployee);
           }}
           onClose={() => setViewingEmployee(null)}
         />
@@ -832,15 +891,6 @@ export const Employees = () => {
         onResetPassword={handleResetPassword}
       />
 
-      {/* Confirm Delete Dialog */}
-      <ConfirmDialog
-        isOpen={!!deletingId}
-        onClose={() => setDeletingId(null)}
-        onConfirm={handleDelete}
-        title="Delete Employee Record"
-        message="Are you sure you want to permanently delete this employee? This will revoke system access and archive their records."
-        confirmText="Delete Record"
-      />
     </div>
   );
 };

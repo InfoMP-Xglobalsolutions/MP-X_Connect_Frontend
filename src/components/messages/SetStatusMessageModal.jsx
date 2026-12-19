@@ -1,7 +1,7 @@
 // CHANGES
 import React, { useState, useEffect, useMemo } from 'react';
 // CHANGES
-import { MessageSquare, X, Clock, Loader2, AlertCircle, Check } from 'lucide-react';
+import { MessageSquare, X, Clock, Loader2, AlertCircle, Check } from '@/icons/pageIcons';
 // CHANGES
 import Modal from '../common/Modal';
 // CHANGES

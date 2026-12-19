@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   PlayCircle,
   Plus,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import StatCard from '../../components/dashboard/StatCard';
 import ProjectOverview from '../../components/dashboard/ProjectOverview';
 import RecentActivities from '../../components/dashboard/RecentActivities';
@@ -43,7 +43,7 @@ import { employeeService } from '../../services/employeeService';
 import { performanceService } from '../../services/performanceService';
 import api from '../../services/api';
 import DashboardSkeleton from '../../components/dashboard/DashboardSkeleton';
-import { Flag, AlertCircle as AlertCircleIcon } from 'lucide-react';
+import { Flag, AlertCircle as AlertCircleIcon } from '@/icons/pageIcons';
 import { findTodayAttendanceRecord } from '../../utils/employeeStatus';
 
 // Lazy-load heavy analytics/carousel & role-specific dashboard sections
@@ -432,7 +432,7 @@ export const Dashboard = () => {
     setIsLoading(true);
     try {
       if (!isAdmin) {
-        // Staff Dashboard: fetch dedicated staffOverview + attendance, leaves, employees in parallel (no duplicate calls)
+        // Employee Dashboard: fetch dedicated staffOverview + attendance, leaves, employees in parallel (no duplicate calls)
         const [
           staffOverviewRes,
           attendanceData,
@@ -619,7 +619,7 @@ export const Dashboard = () => {
       ? 'Project Lead Workspace'
       : isTL
       ? 'Team Lead Workspace'
-      : 'Staff Workspace';
+      : 'Employee Workspace';
 
     return (
       <div className="space-y-6 sm:space-y-8 animate-fade-in">
@@ -630,12 +630,12 @@ export const Dashboard = () => {
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> MP-X | Connect • {roleBadgeLabel}
             </div>
             <h1 className="text-sm sm:text-base font-semibold tracking-tight">
-              Welcome, {user?.name || 'Staff Member'}!
+              Welcome, {user?.name || 'Employee'}!
             </h1>
           </div>
         </div>
 
-        {/* Staff Quick Stats (4 cards) */}
+        {/* Employee Quick Stats (4 cards) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Card 1: Shift Status */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 space-y-3 shadow-sm">
@@ -751,10 +751,10 @@ export const Dashboard = () => {
               />
             </Suspense>
 
-            {/* Staff Quick Links (Preserved from Screenshot 2) */}
+            {/* Employee Quick Links (Preserved from Screenshot 2) */}
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-medium text-slate-900 dark:text-slate-100">Staff Quick Links</h2>
+                <h2 className="text-base font-medium text-slate-900 dark:text-slate-100">Employee Quick Links</h2>
               </div>
               <div className="space-y-2">
                 <NavLink

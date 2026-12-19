@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { Calendar, User, Eye, UserPlus, Edit2, Trash2, XCircle, RefreshCw } from 'lucide-react';
+import { Calendar, User, Eye, UserPlus, Edit2, Trash2, XCircle, RefreshCw } from '@/icons/pageIcons';
 import { isDesignatedProjectLead } from '../../utils/helpers';
 
 const getStatusBadgeClass = (status) => {

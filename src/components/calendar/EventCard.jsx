@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, MapPin, Users, Trash2 } from 'lucide-react';
+import { Clock, MapPin, Users, Trash2 } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 export const EventCard = ({ event, onDelete, onClick }) => {
   if (!event) return null;

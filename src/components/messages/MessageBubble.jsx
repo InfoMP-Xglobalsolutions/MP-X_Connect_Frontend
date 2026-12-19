@@ -36,7 +36,7 @@ import {
   PhoneOff,
   PhoneMissed,
   Users,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import { resolveSenderName } from '../../services/messageService';
 import { renderMessageTextWithMentions } from '../../utils/mentionHelper';

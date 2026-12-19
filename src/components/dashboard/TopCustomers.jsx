@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
-import { Building2, ChevronDown, Play, Pause } from 'lucide-react';
+import { Building2, ChevronDown, Play, Pause } from '@/icons/pageIcons';
 import { formatCurrency } from '../../utils/formatCurrency';
 
 const TransactionDetailModal = lazy(() => import('../finance/TransactionDetailModal'));

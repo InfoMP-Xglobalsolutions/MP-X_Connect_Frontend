@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 export const StatCard = ({

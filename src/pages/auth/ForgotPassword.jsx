@@ -14,7 +14,7 @@ import {
   Check,
   RotateCcw,
   Clock
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Logo from '../../components/common/Logo';
 import api from '../../services/api';
 

@@ -9,6 +9,7 @@ import { fetchUnreadMessageCount } from '../../store/slices/messageSlice';
 import { cn } from '../../utils/cn';
 import { getNavIcon } from '../../utils/navIcons';
 import { openOrFocusMessages } from '../../utils/navigation';
+import api from '../../services/api';
 import Logo from '../common/Logo';
 import { useSidebarMenuOrder } from '../../hooks/useSidebarMenuOrder';
 
@@ -16,6 +17,7 @@ import { useSidebarMenuOrder } from '../../hooks/useSidebarMenuOrder';
 const SUBITEM_ICONS = {
   // Employees
   'all-employees': 'Users',
+  'employee-requests': 'FileText',
   'add-employee': 'UserPlus',
   attendance: 'Clock',
   leave: 'Calendar',
@@ -88,6 +90,33 @@ export const Sidebar = () => {
   const user = useSelector((state) => state.auth.user);
   const userRole = (user?.role || 'SUPER_ADMIN').toUpperCase();
   const unreadMessageCount = useSelector((state) => state.messages?.unreadCount || 0);
+  const [employeeRequestCount, setEmployeeRequestCount] = useState(0);
+
+  useEffect(() => {
+    if (!['ADMIN', 'SUPER_ADMIN'].includes(userRole)) {
+      setEmployeeRequestCount(0);
+      return undefined;
+    }
+
+    let isMounted = true;
+    const refreshRequestCount = async () => {
+      try {
+        const rows = await api.get('/api/employees/approval-requests', { params: { _ts: Date.now() } });
+        if (isMounted) setEmployeeRequestCount(Array.isArray(rows) ? rows.length : 0);
+      } catch {
+        // Keep the last known count when the API is temporarily unavailable.
+      }
+    };
+
+    refreshRequestCount();
+    const interval = window.setInterval(refreshRequestCount, 20000);
+    window.addEventListener('mpx_employee_requests_changed', refreshRequestCount);
+    return () => {
+      isMounted = false;
+      window.clearInterval(interval);
+      window.removeEventListener('mpx_employee_requests_changed', refreshRequestCount);
+    };
+  }, [userRole]);
 
   const currentUserId =
     user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
@@ -122,7 +151,7 @@ export const Sidebar = () => {
 
   // Helper to determine if an individual leaf or action item is accessible
   const isItemAccessible = useCallback((item) => {
-    if (item.id === 'audit-log') return userRole === 'SUPER_ADMIN';
+    if (item.id === 'audit-log') return ['SUPER_ADMIN', 'ADMIN'].includes(userRole);
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') return true;
 
     if (item.roles && item.roles.length > 0 && !isRoleAllowed(item.roles, userRole)) {
@@ -485,6 +514,7 @@ export const Sidebar = () => {
                   subItem.path === '/dashboard' ||
                   [
                     '/employees',
+                    '/employees/requests',
                     '/projects',
                     '/customers',
                     '/finance',
@@ -519,6 +549,11 @@ export const Sidebar = () => {
                       strokeWidth={isActive || isSubExactActive ? 1.75 : 1.5}
                     />
                     <span className="truncate">{subItem.label}</span>
+                    {subItem.id === 'employee-requests' && employeeRequestCount > 0 && (
+                      <span className="ml-auto min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white">
+                        {employeeRequestCount > 99 ? '99+' : employeeRequestCount}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>

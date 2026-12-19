@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, ArrowLeft } from '@/icons/pageIcons';
 import Button from '../../components/common/Button';
 
 export const Unauthorized = () => {

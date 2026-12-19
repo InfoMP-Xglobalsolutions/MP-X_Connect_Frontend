@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { UserCheck, Search, X, Filter } from 'lucide-react';
+import { UserCheck, Search, X, Filter } from '@/icons/pageIcons';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Avatar from '../common/Avatar';

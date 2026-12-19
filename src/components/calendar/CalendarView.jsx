@@ -31,7 +31,7 @@ import {
   Sparkles,
   Palmtree,
   UserCheck
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from '../common/Button';
 import { getDynamicObservances } from '../../services/calendarservice';
 

@@ -44,17 +44,6 @@ export default {
           borderDark: '#334155'
         }
       },
-      borderRadius: {
-        'none': '0px',
-        'sm': '0px',
-        'DEFAULT': '0px',
-        'md': '0px',
-        'lg': '0px',
-        'xl': '0px',
-        '2xl': '0px',
-        '3xl': '0px',
-        'full': '9999px',
-      },
       fontFamily: {
         sans: ['Inter', 'Plus Jakarta Sans', 'Poppins', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
         inter: ['Inter', 'sans-serif'],

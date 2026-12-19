@@ -10,7 +10,7 @@ import {
   Film,
   Archive,
   CornerDownRight,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import messageService from '../../services/messageService';
 import { getMessageDate } from '../../utils/formatDate';
 
@@ -343,14 +343,14 @@ export const PinnedMessagesModal = ({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar
                       src={msg.senderAvatar}
-                      name={msg.senderName || 'Staff Member'}
+                      name={msg.senderName || 'Employee'}
                       size="sm"
                       className="shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                          {msg.senderName || 'Staff Member'}
+                          {msg.senderName || 'Employee'}
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium">
                           • {msg.timestamp || msg.createdAt ? new Date(msg.createdAt || Date.now()).toLocaleTimeString([], {  timeZone: 'Asia/Kolkata',hour: '2-digit', minute: '2-digit' }) : ''}

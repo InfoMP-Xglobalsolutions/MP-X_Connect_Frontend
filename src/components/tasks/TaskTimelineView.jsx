@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, User, Eye, Edit2, Trash2 } from 'lucide-react';
+import { Calendar, User, Eye, Edit2, Trash2 } from '@/icons/pageIcons';
 import { getKanbanTaskId } from '../../utils/helpers';
 
 const getStatusBadgeClass = (status) => {

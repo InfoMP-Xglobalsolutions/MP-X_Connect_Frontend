@@ -6,7 +6,7 @@ import InventoryTable from '../../components/products/InventoryTable';
 import SearchBar from '../../components/common/SearchBar';
 import Select from '../../components/common/Select';
 import Button from '../../components/common/Button';
-import { FileBarChart, Package } from 'lucide-react';
+import { FileBarChart, Package } from '@/icons/pageIcons';
 import { setProducts, updateProduct } from '../../store/slices/productSlice';
 import { productService } from '../../services/productService';
 

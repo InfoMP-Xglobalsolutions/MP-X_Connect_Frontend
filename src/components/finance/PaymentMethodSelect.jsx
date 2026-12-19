@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 import paypalImg from '../../assets/payment-methods/paypal.png';

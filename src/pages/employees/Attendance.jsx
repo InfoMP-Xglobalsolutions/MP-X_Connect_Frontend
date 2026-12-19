@@ -17,7 +17,7 @@ import {
   ChevronDown,
   Check,
   X
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 const getLocalDateString = (date = new Date()) => {
   const year = date.getFullYear();
@@ -746,10 +746,10 @@ ${reviewerName}`;
     };
   });
 
-  const validEmployeeIds = new Set(
+  const validStaffIds = new Set(
     allMonthlyEmployees.map((e) => String(getEmployeeId(e) || '').trim().toLowerCase()).filter(Boolean)
   );
-  const validEmployeeNames = new Set(
+  const validStaffNames = new Set(
     allMonthlyEmployees.map((e) => String(getEmployeeName(e) || '').trim().toLowerCase()).filter(Boolean)
   );
 
@@ -758,7 +758,7 @@ ${reviewerName}`;
     if (allMonthlyEmployees.length > 0) {
       const recEmpId = String(rec.employeeId || rec.employee_id || '').trim().toLowerCase();
       const recName = String(rec.name || rec.employee_name || '').trim().toLowerCase();
-      const matchesExisting = (recEmpId && validEmployeeIds.has(recEmpId)) || (recName && validEmployeeNames.has(recName));
+      const matchesExisting = (recEmpId && validStaffIds.has(recEmpId)) || (recName && validStaffNames.has(recName));
       if (!matchesExisting) return false;
     } else if (directoryEmployees.length === 0 && employees.length === 0 && !loading) {
       return false;
@@ -804,7 +804,7 @@ ${reviewerName}`;
 
     const employeeId = String(rec.employeeId || rec.employee_id || '').trim().toLowerCase();
     const employeeName = String(rec.name || rec.employee_name || '').trim().toLowerCase();
-    if (allMonthlyEmployees.length > 0 && !validEmployeeIds.has(employeeId) && !validEmployeeNames.has(employeeName)) return false;
+    if (allMonthlyEmployees.length > 0 && !validStaffIds.has(employeeId) && !validStaffNames.has(employeeName)) return false;
     if (isAdmin && selectedEmployeeId !== 'all' && employeeId !== String(selectedEmployeeId).trim().toLowerCase()) return false;
     if (!isAdmin && loggedUserEmpId && employeeId !== loggedUserEmpId) return false;
     return true;
@@ -825,7 +825,7 @@ ${reviewerName}`;
     if (allMonthlyEmployees.length > 0) {
       const reqEmpId = String(req.employee_id || req.employeeId || '').trim().toLowerCase();
       const reqName = String(req.employee_name || '').trim().toLowerCase();
-      const matchesExisting = (reqEmpId && validEmployeeIds.has(reqEmpId)) || (reqName && validEmployeeNames.has(reqName));
+      const matchesExisting = (reqEmpId && validStaffIds.has(reqEmpId)) || (reqName && validStaffNames.has(reqName));
       if (!matchesExisting) return false;
     } else if (directoryEmployees.length === 0 && employees.length === 0 && !loading) {
       return false;
@@ -974,7 +974,7 @@ ${reviewerName}`;
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span className={`text-xs font-bold uppercase tracking-wider ${['SUPER_ADMIN', 'ADMIN'].includes(authUser?.role?.toUpperCase()) ? 'text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                Current Status ({authUser?.name || 'Staff Member'})
+                Current Status ({authUser?.name || 'Employee'})
               </span>
               {myTodayRecord.status === 'Away' || (myTodayRecord.breakStatus && myTodayRecord.breakStatus !== 'None') ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">

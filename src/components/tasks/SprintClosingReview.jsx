@@ -16,7 +16,7 @@ import {
   X,
   Plus,
   Trash2,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import {
   calculateClosingFriday,
   getSprintCapacityHours,

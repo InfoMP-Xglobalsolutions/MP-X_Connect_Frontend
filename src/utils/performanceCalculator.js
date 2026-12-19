@@ -922,8 +922,8 @@ export const computeAllPerformanceMetrics = ({
     return {
       employee: emp,
       id: emp.id || emp.empId || emp.employee_id,
-      name: emp.name ? emp.name.split(' ')[0] : 'Staff',
-      fullName: emp.name || emp.full_name || 'Staff Member',
+      name: emp.name ? emp.name.split(' ')[0] : 'Employee',
+      fullName: emp.name || emp.full_name || 'Employee',
       department: emp.department || 'General',
       attendance: attObj.score,
       projects: projScore,

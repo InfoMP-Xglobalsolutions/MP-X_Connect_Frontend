@@ -1,21 +1,20 @@
 import React from 'react';
-import { Mail, Phone, MapPin, MoreVertical, Edit2, Trash2, Eye, Key, Calendar } from 'lucide-react';
+import { Mail, Phone, MapPin, MoreVertical, Edit2, Eye, Key, Calendar } from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import Badge from '../common/Badge';
 import Dropdown from '../common/Dropdown';
-import { STATUS_COLORS } from '../../utils/constants';
+import { getEmploymentStatusBadgeClass } from '../../utils/employmentStatusStyles';
 
-export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials }) => {
+export const EmployeeCard = ({ employee, onView, onEdit, onCredentials }) => {
   const statusLower = String(employee.status || 'Active').trim().toLowerCase();
   const isRelieved = ['relieved', 'inactive', 'terminated', 'resigned'].includes(statusLower);
   const isActive = statusLower === 'active';
+  const displayStatus = statusLower === 'inactive' ? 'Relieved' : (employee.status || 'Active');
 
   const dropdownItems = [
     { label: 'View Profile', icon: Eye, onClick: () => onView(employee) },
     { label: 'Portal Credentials', icon: Key, onClick: () => onCredentials && onCredentials(employee) },
     { label: 'Edit Details', icon: Edit2, onClick: () => onEdit(employee) },
-    { divider: true },
-    { label: 'Remove Employee', icon: Trash2, danger: true, onClick: () => onDelete(employee.id) },
   ];
 
   return (
@@ -34,8 +33,9 @@ export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials
             <Badge
               variant={isRelieved ? 'danger' : isActive ? 'success' : 'neutral'}
               size="sm"
+              className={getEmploymentStatusBadgeClass(displayStatus)}
             >
-              {isRelieved ? 'Relieved' : (employee.status || 'Active')}
+              {displayStatus}
             </Badge>
             <Dropdown
               trigger={
@@ -58,6 +58,7 @@ export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials
           </h4>
           <p className="text-xs text-primary-600 dark:text-primary-400 font-medium">{employee.role}</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">{employee.department}</p>
+          {employee.position && <p className="text-xs text-slate-500 dark:text-slate-400">{employee.position}</p>}
         </div>
 
         {/* Contact info */}
@@ -72,7 +73,7 @@ export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials
           </div>
           <div className="flex items-center gap-2">
             <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-            <span>{employee.location}</span>
+            <span className="min-w-0">{[employee.location, employee.country].filter(Boolean).join(', ') || '—'}</span>
           </div>
         </div>
 
@@ -105,7 +106,7 @@ export const EmployeeCard = ({ employee, onView, onEdit, onDelete, onCredentials
           <Key className="w-3.5 h-3.5" /> Portal Key
         </button>
         <Badge variant="primary" size="sm">
-          {employee.role || 'Staff'}
+          {employee.role || 'Employee'}
         </Badge>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, Lock } from 'lucide-react';
+import { AlertCircle, Lock } from '@/icons/pageIcons';
 import Input from '../common/Input';
 import Select from '../common/Select';
 import Button from '../common/Button';

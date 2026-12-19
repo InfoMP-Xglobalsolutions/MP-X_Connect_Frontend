@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Calendar, TrendingUp, Download } from 'lucide-react';
+import { Calendar, TrendingUp, Download } from '@/icons/pageIcons';
 import AreaChart from '../charts/AreaChart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { financeService } from '../../services/financeService';

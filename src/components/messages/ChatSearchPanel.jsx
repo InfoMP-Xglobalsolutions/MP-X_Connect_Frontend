@@ -11,7 +11,7 @@ import {
   ExternalLink,
   ChevronRight,
   Loader2,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import messageService, { appendAuthToken } from '../../services/messageService';
 
 const FILTER_TABS = [

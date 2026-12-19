@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Download, ChevronDown } from 'lucide-react';
+import { Download, ChevronDown } from '@/icons/pageIcons';
 import Button from '../common/Button';
 
 export const ExportButtons = ({ onExportPDF }) => {

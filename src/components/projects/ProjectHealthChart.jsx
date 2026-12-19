@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { CalendarDays, Flag } from 'lucide-react';
+import { CalendarDays, Flag } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
 

@@ -9,7 +9,7 @@ import {
   Plus,
   Download,
   ArrowRight,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import FinanceCard from '../../components/finance/FinanceCard';
 import RevenueChart from '../../components/finance/RevenueChart';
 import ExpenseChart from '../../components/finance/ExpenseChart';

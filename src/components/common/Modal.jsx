@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { X, ArrowDownRight, ArrowUpRight } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 export const Modal = ({

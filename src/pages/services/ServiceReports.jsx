@@ -14,7 +14,7 @@ import {
   Tag,
   Info,
   Menu,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import ExportButtons from '../../components/reports/ExportButtons';
 import PieChart from '../../components/charts/PieChart';
 import Modal from '../../components/common/Modal';

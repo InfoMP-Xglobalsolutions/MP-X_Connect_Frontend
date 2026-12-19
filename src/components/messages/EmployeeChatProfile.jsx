@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   // CHANGES
   MessageSquare,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Modal from '../common/Modal';
 import Avatar from '../common/Avatar';
 import AwayArrowIcon from '../common/AwayArrowIcon';

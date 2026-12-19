@@ -10,7 +10,7 @@ import {
   EyeOff,
   Loader2,
   AlertCircle
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 import Logo from '../../components/common/Logo';
 import loginVideo from '../../assets/login_video.mp4';

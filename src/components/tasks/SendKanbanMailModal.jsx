@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import SendMailButton from '../common/SendMailButton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/icons/pageIcons';
 import { useSelector } from 'react-redux';
 import {
   openProviderMailCompose,
@@ -13,7 +13,7 @@ import {
   buildTaskCompletedNotificationMailText,
   formatRecipientWithName,
 } from '../../utils/projectMailTemplates';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from '@/icons/pageIcons';
 
 export const SendKanbanMailModal = ({
   isOpen,

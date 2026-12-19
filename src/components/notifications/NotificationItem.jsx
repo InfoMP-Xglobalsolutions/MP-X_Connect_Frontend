@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, Info, Bell, Trash2, Check, Bookmark } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Info, Bell, Trash2, Check, Bookmark } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import { formatTimeAgo } from '../../utils/cn';
 

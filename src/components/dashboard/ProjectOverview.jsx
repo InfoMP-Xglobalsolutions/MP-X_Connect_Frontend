@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 
 export const ProjectOverview = ({ projects = [] }) => {

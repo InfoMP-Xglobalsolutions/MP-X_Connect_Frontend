@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Building2, MoreVertical, Eye, Edit2, Trash2 } from 'lucide-react';
+import { Mail, Phone, MapPin, Building2, MoreVertical, Eye, Edit2, Trash2 } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 import Dropdown from '../common/Dropdown';
 import { formatCurrency } from '../../utils/formatCurrency';

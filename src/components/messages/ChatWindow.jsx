@@ -30,7 +30,7 @@ import {
   
   
   
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 const Phone = () => null, Video = () => null, Calendar = () => null, Pencil = Edit3; import Avatar from '../common/Avatar';
 import AwayArrowIcon from '../common/AwayArrowIcon';
 import ConfirmDialog from '../common/ConfirmDialog';

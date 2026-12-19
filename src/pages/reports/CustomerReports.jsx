@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   Building2,
@@ -8,10 +9,7 @@ import {
   BarChart3,
   FileSpreadsheet,
   Menu,
-  Download,
-  AlertCircle,
-  RefreshCw,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import {
   BarChart as RechartsBar,
   Bar,
@@ -25,19 +23,17 @@ import {
 import CustomerTable from '../../components/customers/CustomerTable';
 import CustomerProfile from '../../components/customers/CustomerProfile';
 import ExportButtons from '../../components/reports/ExportButtons';
+import BarChart from '../../components/charts/BarChart';
 import PieChart from '../../components/charts/PieChart';
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import EmptyState from '../../components/common/EmptyState';
-import Pagination from '../../components/common/Pagination';
-import PageSkeleton from '../../components/common/PageSkeleton';
 import { customerService } from '../../services/customerService';
 import { setCustomers } from '../../store/slices/customerSlice';
-import { downloadExcel } from '../../utils/helpers';
+import { downloadCSV, downloadExcel } from '../../utils/helpers';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useSidebar } from '../../context/SidebarContext';
-import { usePagination } from '../../hooks/usePagination';
 
 const CustomerChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload || payload.length === 0) return null;
@@ -161,12 +157,12 @@ const EMPTY_CUSTOMERS = [];
 
 export const CustomerReports = () => {
   const { toggleMobileMenu } = useSidebar();
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const rawCustomers = useSelector((state) => state.customers?.customers);
   const customers = useMemo(() => (Array.isArray(rawCustomers) ? rawCustomers : EMPTY_CUSTOMERS), [rawCustomers]);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [loadError, setLoadError] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPlan, setFilterPlan] = useState('All');
@@ -174,13 +170,12 @@ export const CustomerReports = () => {
 
   const fetchCustomers = async () => {
     setIsLoading(true);
-    setLoadError(null);
     try {
       const data = await customerService.getCustomers();
       dispatch(setCustomers(Array.isArray(data) ? data : []));
     } catch (err) {
       console.error('Failed to load customers for report:', err);
-      setLoadError(err.message || 'Failed to load client report data');
+      dispatch(setCustomers([]));
     } finally {
       setIsLoading(false);
     }
@@ -220,6 +215,7 @@ export const CustomerReports = () => {
         name: c.name && c.name.length > 14 ? `${c.name.slice(0, 14)}...` : (c.name || 'Unnamed Client'),
         fullName: c.name || 'Unnamed Client',
         spent: Number(c.spent) || 0,
+        spend: Number(c.spent) || 0,
         mrr: Number(c.mrr) || 0,
       }));
   }, [customers]);
@@ -257,49 +253,50 @@ export const CustomerReports = () => {
       const q = searchQuery.trim().toLowerCase();
       const matchesSearch =
         !q ||
-        (cust.name || '').toLowerCase().includes(q) ||
-        (cust.contactPerson || '').toLowerCase().includes(q) ||
-        (cust.email || '').toLowerCase().includes(q) ||
-        (cust.industry || '').toLowerCase().includes(q) ||
-        (cust.location || '').toLowerCase().includes(q);
+        cust.name?.toLowerCase().includes(q) ||
+        cust.contactPerson?.toLowerCase().includes(q) ||
+        cust.email?.toLowerCase().includes(q) ||
+        cust.industry?.toLowerCase().includes(q);
 
       return matchesPlan && matchesStatus && matchesSearch;
     });
   }, [customers, filterPlan, filterStatus, searchQuery]);
 
-  const {
-    currentPage,
-    totalPages,
-    totalItems,
-    pageSize,
-    paginatedData,
-    goToPage,
-  } = usePagination(filteredCustomers, 10);
-
-  // Export handler
-  const handleExportExcel = () => {
+  // Export handlers
+  const handleExportCSV = () => {
     if (!filteredCustomers.length) return;
-    const reportData = filteredCustomers.map((c) => ({
-      'Account ID': c.id || '',
-      'Account / Company': c.name || '',
-      'Primary Contact': c.contactPerson || c.contact_person || '',
-      Email: c.email || '',
+    const exportData = filteredCustomers.map((c) => ({
+      'Account ID': c.id,
+      'Organization Name': c.name,
+      'Contact Person': c.contactPerson,
+      'Email Address': c.email,
       Phone: c.phone || '',
-      Location: c.location || '',
-      'Subscription Plan': c.plan || 'Enterprise Tier',
-      'Account Status': c.status || 'active',
-      'Monthly Recurring Revenue (₹)': Number(c.mrr || 0),
+      Industry: c.industry,
+      'Subscription Tier': c.plan,
+      Status: c.status,
+      'Monthly MRR (₹)': c.mrr,
       'Annualized ARR (₹)': (Number(c.mrr) || 0) * 12,
-      'Lifetime Spend (₹)': Number(c.spent || c.revenue || 0),
-      Industry: c.industry || '',
-      'Client Since': c.joinDate || '',
+      'Lifetime Spend (₹)': c.spent,
+      'Customer Since': c.joinDate || '',
     }));
-    downloadExcel(reportData, 'mpx-client-reports.xlsx', 'Client Revenue Report');
+    downloadCSV(exportData, 'mpx-customer-revenue-report.csv');
   };
 
-  if (isLoading && customers.length === 0) {
-    return <PageSkeleton type="table" />;
-  }
+  const handleExportExcel = () => {
+    if (!customers || !customers.length) return;
+    const reportData = customers.map((c) => ({
+      'Account / Company': c.name || '',
+      'Primary Contact': c.contactPerson || c.contact_person || '',
+      'Email': c.email || '',
+      'Subscription Plan': c.plan || 'Enterprise Tier',
+      'Account Status': c.status || 'Active',
+      'Monthly Recurring Revenue (₹)': Number(c.mrr || 0),
+      'Lifetime Spend (₹)': Number(c.spent || c.revenue || 0),
+      'Industry': c.industry || '',
+      'Client Since': c.joinDate || '',
+    }));
+    downloadExcel(reportData, 'customer_growth_report.xlsx', 'Customer Monetization');
+  };
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fade-in">
@@ -324,33 +321,14 @@ export const CustomerReports = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            icon={Download}
-            onClick={handleExportExcel}
-            disabled={filteredCustomers.length === 0}
-            title="Export Excel"
-          >
-            Export Excel
-          </Button>
           <ExportButtons
+            onExportExcel={handleExportExcel}
+            onExportCSV={handleExportCSV}
             onExportPDF={() => window.print()}
+            onPrint={() => window.print()}
           />
         </div>
       </div>
-
-      {loadError && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{loadError}</span>
-          </div>
-          <Button variant="outline" size="xs" icon={RefreshCw} onClick={fetchCustomers}>
-            Retry
-          </Button>
-        </div>
-      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -528,9 +506,8 @@ export const CustomerReports = () => {
             >
               <option value="All">All Statuses</option>
               <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="on_hold">On Hold</option>
               <option value="pending">Pending</option>
+              <option value="inactive">Inactive</option>
             </select>
           </div>
         </div>
@@ -556,19 +533,10 @@ export const CustomerReports = () => {
           />
         </div>
       ) : (
-        <div className="space-y-4">
-          <CustomerTable
-            customers={paginatedData}
-            onView={(cust) => setSelectedCustomer(cust)}
-          />
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            pageSize={pageSize}
-            onPageChange={goToPage}
-          />
-        </div>
+        <CustomerTable
+          customers={filteredCustomers}
+          onView={(cust) => setSelectedCustomer(cust)}
+        />
       )}
 
       {/* Customer Detail Profile Modal */}

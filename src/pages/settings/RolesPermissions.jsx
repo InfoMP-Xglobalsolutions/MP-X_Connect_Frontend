@@ -6,7 +6,7 @@ import {
   UserCheck,
   Check,
   Save,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Badge from '../../components/common/Badge';
 import PageSkeleton from '../../components/common/PageSkeleton';
 import api from '../../services/api';

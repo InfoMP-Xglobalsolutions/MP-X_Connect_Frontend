@@ -1,26 +1,40 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
+import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES } from '../../utils/phoneCountries';
+import {
+  getMaximumNationalPhoneNumberLength,
+  getNationalPhoneNumberLengthHint,
+  getNationalPhoneNumberPlaceholder,
+  isNationalPhoneNumberLengthValid,
+} from '../../utils/phoneNumberValidation';
 
-const PHONE_COUNTRIES = [
-  { code: 'IN', name: 'India', dialCode: '+91', digits: 10, example: '9876543210' },
-  { code: 'US', name: 'United States', dialCode: '+1', digits: 10, example: '2025550123' },
-  { code: 'GB', name: 'United Kingdom', dialCode: '+44', digits: 10, example: '7911123456' },
-  { code: 'AE', name: 'UAE', dialCode: '+971', digits: 9, example: '501234567' },
-  { code: 'SG', name: 'Singapore', dialCode: '+65', digits: 8, example: '81234567' },
-  { code: 'AU', name: 'Australia', dialCode: '+61', digits: 9, example: '412345678' },
-  { code: 'SA', name: 'Saudi Arabia', dialCode: '+966', digits: 9, example: '501234567' },
-  { code: 'QA', name: 'Qatar', dialCode: '+974', digits: 8, example: '33123456' },
-  { code: 'OM', name: 'Oman', dialCode: '+968', digits: 8, example: '91234567' },
-  { code: 'KW', name: 'Kuwait', dialCode: '+965', digits: 8, example: '50123456' },
-  { code: 'BH', name: 'Bahrain', dialCode: '+973', digits: 8, example: '36123456' },
-  { code: 'MY', name: 'Malaysia', dialCode: '+60', digits: 10, example: '1234567890' },
-  { code: 'LK', name: 'Sri Lanka', dialCode: '+94', digits: 9, example: '712345678' },
-  { code: 'DE', name: 'Germany', dialCode: '+49', digits: 11, example: '15123456789' },
-  { code: 'FR', name: 'France', dialCode: '+33', digits: 9, example: '612345678' },
-  { code: 'JP', name: 'Japan', dialCode: '+81', digits: 10, example: '9012345678' },
-];
+const FlagEmoji = ({ code, className }) => (
+  <span className={cn('inline-flex items-center justify-center text-[14px] leading-none', className)} aria-hidden="true">
+    {String(code || '').toUpperCase().replace(/[A-Z]/g, (letter) =>
+      String.fromCodePoint(0x1f1e6 + letter.charCodeAt(0) - 65)
+    )}
+  </span>
+);
+
+const RemoteFlag = ({ code, className }) => {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => setHasError(false), [code]);
+
+  if (hasError) return <FlagEmoji code={code} className={className} />;
+
+  return (
+    <img
+      src={`https://flagcdn.com/w40/${String(code).toLowerCase()}.png`}
+      alt=""
+      aria-hidden="true"
+      onError={() => setHasError(true)}
+      className={cn('object-cover', className)}
+    />
+  );
+};
 
 const FlagIcon = ({ code, className = 'w-5 h-3.5 rounded-[2px] shrink-0 overflow-hidden shadow-xs border border-slate-200/70 dark:border-slate-700/70' }) => {
   switch (code) {
@@ -181,26 +195,36 @@ const FlagIcon = ({ code, className = 'w-5 h-3.5 rounded-[2px] shrink-0 overflow
         </svg>
       );
     default:
-      return null;
+      return <RemoteFlag key={code} code={code} className={className} />;
   }
 };
 
 const parsePhoneValue = (value) => {
   const raw = String(value || '').trim();
   if (!raw) {
-    return { country: PHONE_COUNTRIES[0], digits: '' };
+    return { country: DEFAULT_PHONE_COUNTRY, digits: '' };
   }
 
   // Sort by dialCode length descending so +971 matches before +1 or +9
-  const sorted = [...PHONE_COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCode.length);
+  const preferredSharedCodeRegions = { '+1': 'US', '+7': 'RU', '+39': 'IT', '+44': 'GB', '+47': 'NO', '+358': 'FI' };
+  const sorted = [...PHONE_COUNTRIES].sort((a, b) => {
+    const dialCodeOrder = b.dialCode.length - a.dialCode.length;
+    if (dialCodeOrder !== 0) return dialCodeOrder;
+    const preferredRegion = preferredSharedCodeRegions[a.dialCode];
+    if (preferredRegion && a.dialCode === b.dialCode) {
+      if (a.code === preferredRegion) return -1;
+      if (b.code === preferredRegion) return 1;
+    }
+    return a.name.localeCompare(b.name, 'en');
+  });
   const matched = sorted.find((c) => raw.startsWith(c.dialCode));
   if (matched) {
-    const digits = raw.slice(matched.dialCode.length).replace(/\D/g, '').slice(0, matched.digits);
+    const digits = raw.slice(matched.dialCode.length).replace(/\D/g, '').slice(0, 15);
     return { country: matched, digits };
   }
 
-  const fallbackDigits = raw.replace(/\D/g, '').slice(0, PHONE_COUNTRIES[0].digits);
-  return { country: PHONE_COUNTRIES[0], digits: fallbackDigits };
+  const fallbackDigits = raw.replace(/\D/g, '').slice(0, 15);
+  return { country: DEFAULT_PHONE_COUNTRY, digits: fallbackDigits };
 };
 
 export const PhoneInput = ({
@@ -215,6 +239,7 @@ export const PhoneInput = ({
   id,
   className = '',
   labelClassName = '',
+  onValidationChange,
 }) => {
   const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : 'contact-phone');
   const [isOpen, setIsOpen] = useState(false);
@@ -228,14 +253,43 @@ export const PhoneInput = ({
 
   const parsed = useMemo(() => parsePhoneValue(value), [value]);
 
+  const selectedCountry = useMemo(
+    () => PHONE_COUNTRIES.find((country) => country.code === selectedCode) || DEFAULT_PHONE_COUNTRY,
+    [selectedCode]
+  );
+
   const activeCode = value && String(value).trim().startsWith('+')
-    ? parsed.country.code
+    ? (String(value).trim().startsWith(selectedCountry.dialCode) ? selectedCountry.code : parsed.country.code)
     : selectedCode;
 
   const activeCountry = useMemo(
     () => PHONE_COUNTRIES.find((c) => c.code === activeCode) || PHONE_COUNTRIES[0],
     [activeCode]
   );
+  const maxDigits = useMemo(
+    () => getMaximumNationalPhoneNumberLength(activeCountry.code, activeCountry.digits),
+    [activeCountry]
+  );
+  const lengthHint = useMemo(
+    () => getNationalPhoneNumberLengthHint(activeCountry.code, activeCountry.digits),
+    [activeCountry]
+  );
+  const phonePlaceholder = useMemo(
+    () => getNationalPhoneNumberPlaceholder(activeCountry.code, activeCountry.digits, activeCountry.example),
+    [activeCountry]
+  );
+  const isLengthValid = isNationalPhoneNumberLengthValid(parsed.digits, activeCountry.code, activeCountry.digits);
+  const lengthError = parsed.digits.length >= maxDigits && !isLengthValid
+    ? `Use a valid ${activeCountry.name} number length (${lengthHint.replace(/^Enter /, '').toLowerCase()}).`
+    : '';
+
+  useEffect(() => {
+    onValidationChange?.({
+      isValid: parsed.digits.length > 0 && isLengthValid,
+      countryName: activeCountry.name,
+      lengthHint,
+    });
+  }, [activeCountry.name, isLengthValid, lengthHint, onValidationChange, parsed.digits.length]);
 
   const filteredCountries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -295,7 +349,8 @@ export const PhoneInput = ({
   }, [isOpen, updateDropdownPosition]);
 
   const emitChange = (country, digits) => {
-    const trimmedDigits = digits.slice(0, country.digits);
+    const maximumDigits = getMaximumNationalPhoneNumberLength(country.code, country.digits);
+    const trimmedDigits = digits.slice(0, maximumDigits);
     const nextValue = trimmedDigits ? `${country.dialCode} ${trimmedDigits}` : '';
     onChange?.({
       target: {
@@ -313,7 +368,7 @@ export const PhoneInput = ({
   };
 
   const handleNumberChange = (e) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, activeCountry.digits);
+    const digits = e.target.value.replace(/\D/g, '').slice(0, maxDigits);
     emitChange(activeCountry, digits);
   };
 
@@ -358,10 +413,10 @@ export const PhoneInput = ({
           inputMode="numeric"
           value={parsed.digits}
           onChange={handleNumberChange}
-          maxLength={activeCountry.digits}
+          maxLength={maxDigits}
           required={required}
           disabled={disabled}
-          placeholder={activeCountry.example}
+          placeholder={phonePlaceholder}
           className="w-full min-w-0 bg-transparent px-3 py-2 text-xs sm:text-[13px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none tabular-nums"
         />
       </div>
@@ -426,8 +481,8 @@ export const PhoneInput = ({
           document.body
         )}
 
-      {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
-      {!error && helperText && <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>}
+      {(error || lengthError) && <p className="text-xs text-rose-500 font-medium">{error || lengthError}</p>}
+      {!error && !lengthError && helperText && <p className="text-xs text-slate-500 dark:text-slate-400">{helperText}</p>}
     </div>
   );
 };

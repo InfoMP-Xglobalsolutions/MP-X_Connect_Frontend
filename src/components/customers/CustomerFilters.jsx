@@ -2,7 +2,7 @@ import React from 'react';
 import SearchBar from '../common/SearchBar';
 import Select from '../common/Select';
 import Button from '../common/Button';
-import { Download, Grid, List } from 'lucide-react';
+import { Download, Grid, List } from '@/icons/pageIcons';
 
 export const CustomerFilters = ({
   searchQuery,

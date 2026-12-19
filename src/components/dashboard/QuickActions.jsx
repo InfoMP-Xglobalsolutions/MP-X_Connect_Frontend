@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { UserPlus, PlusCircle, CheckSquare, IndianRupee, PackagePlus, FileText } from 'lucide-react';
+import { UserPlus, PlusCircle, CheckSquare, IndianRupee, PackagePlus, FileText } from '@/icons/pageIcons';
 
 export const QuickActions = () => {
   const navigate = useNavigate();

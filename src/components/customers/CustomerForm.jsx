@@ -7,7 +7,7 @@ import {
   User,
   ShieldCheck,
   IndianRupee,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Input from '../common/Input';
 import Select from '../common/Select';
 import PhoneInput from '../common/PhoneInput';

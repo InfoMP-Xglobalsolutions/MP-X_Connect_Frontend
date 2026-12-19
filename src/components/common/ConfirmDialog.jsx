@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Trash2, X, Loader2, AlertCircle, AlertTriangle, Edit3 } from 'lucide-react';
+import { Trash2, X, Loader2, AlertCircle, AlertTriangle, Edit3 } from '@/icons/pageIcons';
 import Button from './Button';
 import { cn } from '../../utils/cn';
 

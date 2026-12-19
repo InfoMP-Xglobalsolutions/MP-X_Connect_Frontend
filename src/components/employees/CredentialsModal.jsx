@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
-import { Copy, Check, Eye, EyeOff, RefreshCw, Mail, Send } from 'lucide-react';
+import { Copy, Check, Eye, EyeOff, RefreshCw, Mail, Send } from '@/icons/pageIcons';
 import api from '../../services/api';
 
 // Generate secure password locally
@@ -117,7 +117,7 @@ YOUR PORTAL LOGIN CREDENTIALS
 • Employee ID: ${empIdentifier}
 • User Login ID / Email: ${loginIdentifier}
 • Temporary Password: ${showPasswordChangedState ? 'Password Changed' : currentPassword}
-• Role: ${employee.role || employee.job_role || 'Staff Member'}
+• Role: ${employee.role || employee.job_role || 'Employee'}
 • Department: ${employee.department || 'General'}
 
 FIRST LOGIN
@@ -177,7 +177,7 @@ Business address: 1554/14B & 14C,Narasima complex, kottaikalam street, Theni -62
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Staff Portal Login Credentials"
+      title="Employee Portal Login Credentials"
       subtitle="Super Admin Master Provisioning & Login Key"
     >
       <div className="space-y-4">
@@ -187,7 +187,7 @@ Business address: 1554/14B & 14C,Narasima complex, kottaikalam street, Theni -62
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
             <div>
               <h4 className="text-sm font-medium text-slate-900 dark:text-slate-100">{employee.name}</h4>
-              <span className="text-xs text-slate-500 dark:text-slate-400">{employee.role || employee.job_role || 'Staff Member'} • {employee.department || 'Engineering'}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{employee.role || employee.job_role || 'Employee'} • {employee.department || 'Engineering'}</span>
             </div>
             <Badge variant="primary" size="md">
               ID: {empIdentifier}
@@ -267,7 +267,7 @@ Business address: 1554/14B & 14C,Narasima complex, kottaikalam street, Theni -62
 
             {/* Permitted Modules */}
             <div className="sm:col-span-2">
-              <label className="text-slate-500 dark:text-slate-400 block mb-1.5 font-semibold">Permitted Staff Modules</label>
+              <label className="text-slate-500 dark:text-slate-400 block mb-1.5 font-semibold">Permitted Employee Modules</label>
               <div className="flex flex-wrap gap-1.5">
                 {(employee.allowedModules || []).map((mod) => (
                   <span

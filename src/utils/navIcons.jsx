@@ -35,7 +35,7 @@ import {
   Users,
   Wrench,
   X,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 /**
  * Explicit icon map for navigation rails so Vite tree-shakes unused lucide-react icons.

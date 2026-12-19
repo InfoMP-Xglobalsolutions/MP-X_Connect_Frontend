@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from '@/icons/pageIcons';
 import CustomerProfile from '../../components/customers/CustomerProfile';
 import AddCustomer from './AddCustomer';
 import CustomerReports from '../reports/CustomerReports';

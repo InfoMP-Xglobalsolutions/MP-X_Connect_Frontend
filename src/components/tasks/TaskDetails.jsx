@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
-import { Calendar, Clock, User, Tag, FolderKanban, ShieldCheck, MessageSquare, TrendingUp, CheckCircle2, RotateCcw, Building2, ArrowRight, Eye, ChevronDown } from 'lucide-react';
+import { Calendar, Clock, User, Tag, FolderKanban, ShieldCheck, MessageSquare, TrendingUp, CheckCircle2, RotateCcw, Building2, ArrowRight, Eye, ChevronDown } from '@/icons/pageIcons';
 
 import Avatar from '../common/Avatar';
 

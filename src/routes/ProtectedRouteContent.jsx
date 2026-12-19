@@ -70,11 +70,11 @@ export default function ProtectedRouteContent({ allowedRoles = [], moduleKey, no
 
   const userRole = (user?.role || 'EMPLOYEE').toUpperCase().trim();
 
-  if (superAdminOnly && userRole !== 'SUPER_ADMIN') {
+  if (superAdminOnly && !['SUPER_ADMIN', 'ADMIN'].includes(userRole)) {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  // Super Admin and Admin have unrestricted access everywhere
+  // Super Admin and Admin have the same app access.
   if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
     return noLayout ? (
       <Outlet />

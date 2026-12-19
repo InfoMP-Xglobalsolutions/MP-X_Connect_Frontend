@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Grid, List, Download, AlertCircle, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Grid, List, Download } from '@/icons/pageIcons';
 import ProjectCard from '../../components/projects/ProjectCard';
 import ProjectTable from '../../components/projects/ProjectTable';
 import SearchBar from '../../components/common/SearchBar';
@@ -14,10 +14,9 @@ import { deleteTasksByProject } from '../../store/slices/taskSlice';
 import { projectService } from '../../services/projectService';
 import { taskService } from '../../services/taskService';
 import { employeeService } from '../../services/employeeService';
-import { isUserAssignedToProject } from '../../utils/helpers';
+import { downloadExcel, isUserAssignedToProject } from '../../utils/helpers';
 import { exportOverallReportPDF, getLogoDataUrl } from '../../utils/exportProjectPDF';
 import { usePagination } from '../../hooks/usePagination';
-import PageSkeleton from '../../components/common/PageSkeleton';
 
 export const CompletedProjects = () => {
   const dispatch = useDispatch();
@@ -29,41 +28,30 @@ export const CompletedProjects = () => {
   const isHR = ['HR', 'HR_MANAGER', 'HR MANAGER', 'HR_EXECUTIVE', 'HR EXECUTIVE'].includes(userRole);
   const isManagementRole = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'HR', 'LEADERSHIP', 'EXECUTIVE'].includes(userRole);
   const isEmployee = !isManagementRole || userRole === 'EMPLOYEE';
+  const isLeadOrEmployeeRestricted = isEmployee || ['TL', 'TEAM_LEAD', 'TEAM LEAD', 'LEAD'].includes(userRole);
+
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
-  const [isLoading, setIsLoading] = useState(() => !(projects && projects.length > 0));
-  const [loadError, setLoadError] = useState(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [userTasks, setUserTasks] = useState([]);
   const reduxTasks = useSelector((state) => state.tasks?.tasks || []);
   const [employeesList, setEmployeesList] = useState([]);
   const [deletingProject, setDeletingProject] = useState(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState(null);
-
-  const loadCompletedData = async () => {
-    setIsRefreshing(true);
-    setLoadError(null);
-    try {
-      const [projectsData, tasksData, employeesData] = await Promise.all([
-        projectService.getProjects(),
-        taskService.getTasks().catch((err) => { console.error('Failed loading tasks:', err); return []; }),
-        employeeService.getEmployees().catch((err) => { console.error('Failed loading employees:', err); return []; }),
-      ]);
-      dispatch(setProjects(projectsData || []));
-      setUserTasks(tasksData || []);
-      setEmployeesList(employeesData || []);
-    } catch (error) {
-      console.error('Failed to load completed projects:', error);
-      setLoadError(error.message || 'Failed to load completed projects');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  };
 
   useEffect(() => {
-    loadCompletedData();
+    projectService
+      .getProjects()
+      .then((data) => dispatch(setProjects(data)))
+      .catch((error) => console.error('Failed to load completed projects:', error));
+
+    taskService
+      .getTasks()
+      .then((tasks) => setUserTasks(tasks || []))
+      .catch((err) => console.error('Failed loading tasks:', err));
+
+    employeeService
+      .getEmployees()
+      .then((emps) => setEmployeesList(emps || []))
+      .catch((err) => console.error('Failed loading employees:', err));
   }, [dispatch]);
 
   const matchedEmp = employeesList.find((e) => {
@@ -91,10 +79,8 @@ export const CompletedProjects = () => {
       Boolean(project.closeComments && String(project.closeComments).trim());
 
     if (!isCompletedOrClosed) return false;
-    const trimmedQuery = (query || '').trim().toLowerCase();
-    if (!trimmedQuery) return true;
-    const haystack = `${project.title || ''} ${project.client || ''} ${project.lead || ''} ${project.manager || ''} ${project.projectType || ''}`.toLowerCase();
-    return haystack.includes(trimmedQuery);
+    const haystack = `${project.title || ''} ${project.client || ''} ${project.lead || ''}`.toLowerCase();
+    return haystack.includes(query.toLowerCase());
   });
 
 
@@ -112,7 +98,6 @@ export const CompletedProjects = () => {
   };
 
   const handleDeleteProject = (proj) => {
-    setDeleteError(null);
     setDeletingProject(proj);
   };
 
@@ -120,25 +105,23 @@ export const CompletedProjects = () => {
     if (!deletingProject) return;
     const prjObj = typeof deletingProject === 'object' ? deletingProject : { id: deletingProject };
     const pId = prjObj.id || prjObj.rawId || deletingProject;
-    setIsDeleting(true);
-    setDeleteError(null);
     try {
       await projectService.deleteProject(pId, prjObj);
       dispatch(deleteProject(pId));
       if (prjObj.title) dispatch(deleteTasksByProject(prjObj.title));
       dispatch(deleteTasksByProject(pId));
       if (prjObj.rawId) dispatch(deleteProject(prjObj.rawId));
-      setDeletingProject(null);
     } catch (err) {
       console.error('Failed to delete completed project:', err);
-      setDeleteError(err.message || 'Failed to delete completed project');
+      dispatch(deleteProject(pId));
+      if (prjObj.title) dispatch(deleteTasksByProject(prjObj.title));
+      dispatch(deleteTasksByProject(pId));
     } finally {
-      setIsDeleting(false);
+      setDeletingProject(null);
     }
   };
 
   const handleExportPDF = async () => {
-    if (completed.length === 0) return;
     try {
       const logoUrl = await getLogoDataUrl();
       await exportOverallReportPDF(
@@ -153,10 +136,6 @@ export const CompletedProjects = () => {
       await exportOverallReportPDF(completed, 'Completed Projects Archive Report');
     }
   };
-
-  if (isLoading && projects.length === 0) {
-    return <PageSkeleton type="grid" />;
-  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -216,25 +195,12 @@ export const CompletedProjects = () => {
             size="sm"
             icon={Download}
             onClick={handleExportPDF}
-            disabled={completed.length === 0}
             title="Export PDF"
             aria-label="Export PDF"
             className="rounded-xl h-9 px-2.5"
           />
         </div>
       </div>
-
-      {loadError && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{loadError}</span>
-          </div>
-          <Button variant="outline" size="xs" icon={RefreshCw} onClick={loadCompletedData} isLoading={isRefreshing}>
-            Retry
-          </Button>
-        </div>
-      )}
 
       {/* Main Content */}
       {paginatedData.length === 0 ? (
@@ -263,7 +229,7 @@ export const CompletedProjects = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {paginatedData.map((proj) => (
               <ProjectCard
-                key={proj.project_id || proj.id}
+                key={proj.id}
                 project={proj}
                 onView={handleView}
                 onDelete={isAdmin ? handleDeleteProject : undefined}
@@ -283,15 +249,8 @@ export const CompletedProjects = () => {
       {/* Confirm Delete Project */}
       <ConfirmDialog
         isOpen={!!deletingProject}
-        onClose={() => {
-          if (!isDeleting) {
-            setDeletingProject(null);
-            setDeleteError(null);
-          }
-        }}
+        onClose={() => setDeletingProject(null)}
         onConfirm={handleConfirmDelete}
-        isLoading={isDeleting}
-        error={deleteError}
         title="Archive Project"
         message={`Are you sure you want to delete project "${deletingProject?.title || deletingProject?.project_title || ''}"? This action cannot be reverted.`}
         confirmText="Yes, Delete"

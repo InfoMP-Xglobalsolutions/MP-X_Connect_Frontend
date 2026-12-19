@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 export const SearchBar = ({
@@ -8,6 +8,7 @@ export const SearchBar = ({
   onClear,
   placeholder = 'Search...',
   className = '',
+  inputClassName = '',
   size = 'md', // sm | md | lg
 }) => {
   const sizeClasses = {
@@ -34,7 +35,8 @@ export const SearchBar = ({
         placeholder={placeholder}
         className={cn(
           'w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 shadow-sm transition-all duration-200 focus:outline-none focus:ring-0 focus:border-primary-500',
-          sizeClasses[size]
+          sizeClasses[size],
+          inputClassName
         )}
       />
       {value && (

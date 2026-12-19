@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw, Search } from '@/icons/pageIcons';
 import api from '../../services/api';
 import { formatDate as formatAppDate } from '../../utils/formatDate';
 

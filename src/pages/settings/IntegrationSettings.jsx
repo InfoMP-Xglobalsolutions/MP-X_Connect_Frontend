@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Plug, CheckCircle2, XCircle } from 'lucide-react';
+import { Plug, CheckCircle2, XCircle } from '@/icons/pageIcons';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { toggleIntegration } from '../../store/slices/userSlice';

@@ -16,7 +16,7 @@ export const PerformanceChart = ({ employees = [], timeframe = 'Quarterly', char
     const projectScore = emp.projects !== undefined ? emp.projects : (emp.projectScore !== undefined ? emp.projectScore : 0);
 
     return {
-      name: emp.name ? emp.name.split(' ')[0] : 'Staff',
+      name: emp.name ? emp.name.split(' ')[0] : 'Employee',
       attendance: Number(attendanceScore) || 0,
       sprint: Number(sprintScore) || 0,
       projects: Number(projectScore) || 0,

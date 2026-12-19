@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 
 export const Button = ({
@@ -15,7 +15,7 @@ export const Button = ({
   onClick,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-none transition-[transform,opacity] duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] select-none whitespace-nowrap shrink-0';
+  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-xl transition-[transform,opacity] duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] select-none whitespace-nowrap shrink-0';
 
   const variants = {
     primary: 'bg-primary-600 hover:bg-primary-500 text-white shadow-sm shadow-primary-500/20 focus:ring-primary-500 border border-primary-500/30',

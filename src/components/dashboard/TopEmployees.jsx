@@ -6,7 +6,7 @@ import {
   Play,
   Pause,
   ArrowRight,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import { cn } from '../../utils/cn';
 import Modal from '../common/Modal';
 import { employeeService } from '../../services/employeeService';

@@ -77,24 +77,6 @@
     -moz-appearance: textfield;
   }
 
-  /* Sharp modern design: Remove border-radius globally across cards, buttons, selects, inputs & containers (excluding circular / pill badges) */
-  .rounded,
-  .rounded-sm,
-  .rounded-md,
-  .rounded-lg,
-  .rounded-xl,
-  .rounded-2xl,
-  .rounded-3xl {
-    border-radius: 0px !important;
-  }
-
-  button:not(.rounded-full):not([class*="rounded-full"]),
-  select,
-  input,
-  textarea {
-    border-radius: 0px !important;
-  }
-
   /* Prevent double border (ring + border mismatch) on inputs, selects & textareas */
   input:focus,
   select:focus,
@@ -113,9 +95,14 @@
 }
 
 @layer components {
+  /* Round bordered controls and panels inside page content only. */
+  main :is(input, select, textarea, button, div, section, article)[class*="border"]:not([class*="rounded-full"]) {
+    border-radius: 8px !important;
+  }
+
   /* Glassmorphic card styling */
   .glass-card {
-    @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-sm rounded-none transition-all duration-200;
+    @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 shadow-sm rounded-2xl transition-all duration-200;
   }
   
   .glass-card-hover {

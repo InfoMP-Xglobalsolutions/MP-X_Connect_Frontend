@@ -10,7 +10,7 @@ import {
   AlertCircle,
   Plus,
   Loader2,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Avatar from '../common/Avatar';

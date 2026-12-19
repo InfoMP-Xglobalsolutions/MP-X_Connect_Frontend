@@ -23,7 +23,7 @@ import {
   Search,
   Building2,
   ArrowLeft,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import Select from '../common/Select';
@@ -1116,7 +1116,7 @@ export const AddSprintPlanView = ({ onBack, onSuccess, existingTasks = [], initi
     setIsSavingPerson(true);
     try {
       const creatorRole = user?.role || 'SUPER_ADMIN';
-      const creatorName = user?.name || (creatorRole === 'EMPLOYEE' ? 'Staff Member' : 'Admin');
+      const creatorName = user?.name || (creatorRole === 'EMPLOYEE' ? 'Employee' : 'Admin');
       const assignedEmployee = activeEmployeeData.employee;
       const leaveDates = activeEmployeeData.leaveDates || [];
       const leaveHours = leaveDates.length * 8;

@@ -11,7 +11,7 @@ import Pagination from '../../components/common/Pagination';
 import EmptyState from '../../components/common/EmptyState';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import { Package, Loader2, Building2, Calendar, IndianRupee, Tag, Menu, Plus } from 'lucide-react';
+import { Package, Loader2, Building2, Calendar, IndianRupee, Tag, Menu, Plus } from '@/icons/pageIcons';
 import {
   setProducts,
   setLoading,

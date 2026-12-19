@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from './Modal';
-import { Mail, ExternalLink, Globe, Smartphone, Check } from 'lucide-react';
+import { Mail, ExternalLink, Globe, Smartphone, Check } from '@/icons/pageIcons';
 
 export const SendMailPickerModal = ({ isOpen, onClose, onSelectProvider, recipientCount = 1 }) => {
   if (!isOpen) return null;

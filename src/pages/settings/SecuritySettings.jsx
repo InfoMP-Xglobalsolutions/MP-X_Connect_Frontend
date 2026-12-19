@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Key, Lock, Smartphone } from 'lucide-react';
+import { ShieldCheck, Key, Lock, Smartphone } from '@/icons/pageIcons';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';

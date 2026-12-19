@@ -18,7 +18,7 @@ import {
   ShieldAlert,
   FolderKanban,
   FileText
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import { formatTimeAgo } from '../../utils/cn';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';

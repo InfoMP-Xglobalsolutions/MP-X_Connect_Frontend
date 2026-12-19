@@ -14,7 +14,7 @@ import {
   Percent,
   UserPlus,
   Minimize2,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Avatar from '../common/Avatar';
 import Badge from '../common/Badge';
 import Dropdown from '../common/Dropdown';

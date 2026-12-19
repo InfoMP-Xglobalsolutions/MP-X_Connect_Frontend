@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, Smile, ThumbsUp, Heart, Sparkles, X } from 'lucide-react';
+import { Search, Smile, ThumbsUp, Heart, Sparkles, X } from '@/icons/pageIcons';
 
 const EMOJI_CATEGORIES = [
   {

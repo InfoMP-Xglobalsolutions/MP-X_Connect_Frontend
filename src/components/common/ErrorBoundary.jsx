@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, RotateCcw, X } from '@/icons/pageIcons';
 import { reportClientError, reportClientRecovery } from '../../utils/errorReporter';
 
 export const formatErrorDetails = (error) => {

@@ -14,7 +14,7 @@ export const DashboardSkeleton = ({ userRole = '' }) => {
           <Skeleton className="h-8 w-72 rounded-xl bg-slate-200 dark:bg-slate-700/80" />
         </div>
 
-        {/* Staff Quick Stats (4 cards) */}
+        {/* Employee Quick Stats (4 cards) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Shift status placeholder */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 space-y-4 shadow-sm">

@@ -14,7 +14,7 @@ import {
   Building,
   Mail,
   Search,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import Modal from '../common/Modal';
 import Avatar from '../common/Avatar';
 import ConfirmDialog from '../common/ConfirmDialog';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Search, ShieldCheck, ChevronDown, ChevronUp, Check, X, Building2, UserCheck, FlaskConical, Code2 } from 'lucide-react';
+import { Search, ShieldCheck, ChevronDown, ChevronUp, Check, X, Building2, UserCheck, FlaskConical, Code2 } from '@/icons/pageIcons';
 import { employeeService } from '../../services/employeeService';
 import Modal from '../common/Modal';
 

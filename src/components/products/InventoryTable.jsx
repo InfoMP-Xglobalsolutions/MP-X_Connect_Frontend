@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Minus, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Plus, Minus, AlertTriangle, CheckCircle2 } from '@/icons/pageIcons';
 import Badge from '../common/Badge';
 
 export const InventoryTable = ({ products = [], onAdjustStock }) => {

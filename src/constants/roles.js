@@ -12,6 +12,6 @@ export const ROLE_LABELS = {
   [ROLES.MANAGER]: 'Department Manager',
   [ROLES.TL]: 'Team Lead',
   [ROLES.HR]: 'Human Resources',
-  [ROLES.EMPLOYEE]: 'Staff Member',
+  [ROLES.EMPLOYEE]: 'Employee',
   [ROLES.VIEWER]: 'Read-only Viewer',
 };

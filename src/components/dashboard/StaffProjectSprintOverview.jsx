@@ -11,7 +11,7 @@ import {
   Layers,
   Calendar,
   Sparkles,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 
 export const StaffProjectSprintOverview = ({
   user,

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import SendMailButton from '../common/SendMailButton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/icons/pageIcons';
 import { employeeService } from '../../services/employeeService';
 import {
   buildProjectLaunchMailText,

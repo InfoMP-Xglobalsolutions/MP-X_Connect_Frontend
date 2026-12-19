@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Download, Plus, Calendar } from 'lucide-react';
+import { Download, Plus, Calendar } from '@/icons/pageIcons';
 import RevenueChart from '../../components/finance/RevenueChart';
 import DonutChart from '../../components/charts/DonutChart';
 import ExpenseForm from '../../components/finance/ExpenseForm';

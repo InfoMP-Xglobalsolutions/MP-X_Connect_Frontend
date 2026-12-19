@@ -10,7 +10,7 @@ import {
   FileCode,
   FileArchive,
   File,
-} from 'lucide-react';
+} from '@/icons/pageIcons';
 import downloadFeedbackManager from '../../utils/downloadFeedbackManager';
 
 /**

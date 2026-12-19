@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/icons/pageIcons';
 import ProfitVsExpenseChart from '../../components/finance/ProfitVsExpenseChart';
 import ExpenseChart from '../../components/finance/ExpenseChart';
 import TransactionTable from '../../components/finance/TransactionTable';

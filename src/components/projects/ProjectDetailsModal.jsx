@@ -4,7 +4,7 @@ import Badge from '../common/Badge';
 import Button from '../common/Button';
 import Avatar from '../common/Avatar';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { Calendar, Clock, IndianRupee, UserRound, FolderKanban, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, IndianRupee, UserRound, FolderKanban, ExternalLink, ShieldCheck } from '@/icons/pageIcons';
 import { useNavigate } from 'react-router-dom';
 
 export const ProjectDetailsModal = ({ isOpen, onClose, project }) => {

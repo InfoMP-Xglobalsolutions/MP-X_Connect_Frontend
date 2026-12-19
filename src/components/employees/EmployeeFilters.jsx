@@ -2,32 +2,60 @@ import React from 'react';
 import SearchBar from '../common/SearchBar';
 import Select from '../common/Select';
 import Button from '../common/Button';
-import { Download } from 'lucide-react';
-import { DEPARTMENTS } from '../../utils/constants';
+import { Download } from '@/icons/pageIcons';
 
 export const EmployeeFilters = ({
   searchQuery,
   onSearchChange,
   department,
   onDepartmentChange,
+  role,
+  onRoleChange,
+  position,
+  onPositionChange,
+  roles = [],
+  departments = [],
+  positions = [],
   onExport,
   onExportPDF,
 }) => {
   return (
     <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-      {/* Search & Dept */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+      {/* Search and employee attributes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] items-stretch gap-3 flex-1 min-w-0">
         <SearchBar
           value={searchQuery}
           onChange={onSearchChange}
           placeholder="Search by name, role, email, office..."
-          className="max-w-xs"
+          className="w-full"
+          size="md"
+          inputClassName="h-[38px] rounded-[8px] border-slate-300 shadow-none dark:border-slate-700"
         />
-        <div className="w-full sm:w-48">
+        <div className="w-full">
           <Select
+            aria-label="Filter by role"
+            value={role}
+            onChange={(e) => onRoleChange(e.target.value)}
+            options={['All Roles', ...roles]}
+            className="h-[38px] rounded-[8px]"
+          />
+        </div>
+        <div className="w-full">
+          <Select
+            aria-label="Filter by department"
             value={department}
             onChange={(e) => onDepartmentChange(e.target.value)}
-            options={['All Departments', ...DEPARTMENTS]}
+            options={['All Departments', ...departments]}
+            className="h-[38px] rounded-[8px]"
+          />
+        </div>
+        <div className="w-full">
+          <Select
+            aria-label="Filter by position"
+            value={position}
+            onChange={(e) => onPositionChange(e.target.value)}
+            options={['All Positions', ...positions]}
+            className="h-[38px] rounded-[8px]"
           />
         </div>
       </div>
@@ -42,7 +70,7 @@ export const EmployeeFilters = ({
             onClick={onExportPDF}
             title="Export PDF"
             aria-label="Export PDF"
-            className="px-2.5"
+            className="px-2.5 rounded-[8px]"
           />
         )}
       </div>

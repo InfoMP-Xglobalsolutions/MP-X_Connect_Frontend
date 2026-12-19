@@ -1,19 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { AlertCircle, BarChart3, LineChart as LineChartIcon, AreaChart as AreaChartIcon, Download, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { Calendar, Users, IndianRupee, Target, Clock, AlertCircle, BarChart3, LineChart as LineChartIcon, AreaChart as AreaChartIcon, Download, CheckCircle2, Loader2 } from '@/icons/pageIcons';
+import downloadFeedbackManager from '../../utils/downloadFeedbackManager';
+import Badge from '../../components/common/Badge';
+import Avatar from '../../components/common/Avatar';
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import SearchBar from '../../components/common/SearchBar';
 import Select from '../../components/common/Select';
+import ExportButtons from '../../components/reports/ExportButtons';
 import BarChart from '../../components/charts/BarChart';
 import LineChart from '../../components/charts/LineChart';
 import AreaChart from '../../components/charts/AreaChart';
-import PageSkeleton from '../../components/common/PageSkeleton';
+import PieChart from '../../components/charts/PieChart';
+import DeliveryProgress from '../../components/projects/DeliveryProgress';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { setProjects, setLoading, updateProject } from '../../store/slices/projectSlice';
 import { setTasks } from '../../store/slices/taskSlice';
 import projectService from '../../services/projectService';
-import { taskService } from '../../services/taskService';
+import { taskService, toFrontendStatus } from '../../services/taskService';
 import MPXLetterheadPad from '../../components/reports/MPXLetterheadPad';
 
 import {
@@ -31,7 +36,6 @@ import {
 export const ProjectReports = () => {
   const dispatch = useDispatch();
   const projects = useSelector((state) => state.projects.projects);
-  const loading = useSelector((state) => state.projects.loading);
   const reduxTasks = useSelector((state) => state.tasks?.tasks || []);
   const user = useSelector((state) => state.auth?.user);
   const userRole = (user?.role || '').toUpperCase();
@@ -73,20 +77,17 @@ export const ProjectReports = () => {
   const [isLoadingModalData, setIsLoadingModalData] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [chartType, setChartType] = useState('bar'); // 'bar' | 'line' | 'area'
+  const [chartType, setChartType] = useState('bar'); // 'bar' | 'line' | 'area' | 'pie'
   const [timePeriod, setTimePeriod] = useState('all'); // 'all' | '1month' | '6months' | '1year'
-  const [loadError, setLoadError] = useState(null);
   const chartContainerRef = useRef(null);
 
   const fetchProjects = async () => {
     try {
-      setLoadError(null);
       dispatch(setLoading(true));
       const data = await projectService.getProjects();
       dispatch(setProjects(data || []));
     } catch (error) {
       console.error('Failed to fetch projects:', error);
-      setLoadError(error.message || 'Failed to load project reports');
     } finally {
       dispatch(setLoading(false));
     }
@@ -138,6 +139,9 @@ export const ProjectReports = () => {
   const getFilteredProjectsByPeriod = () => {
     const now = new Date();
     return allowedProjects.filter((p) => {
+      if (!isAdmin && !isUserAssignedToProject(p, user)) {
+        return false;
+      }
       const isCompleted = p.status === 'completed' || p.status === 'closed' || Boolean(p.isClosed);
 
       if (selectedProjectId === 'IN_PROGRESS') {
@@ -235,8 +239,8 @@ export const ProjectReports = () => {
   };
 
   const completedProjects = periodProjects.filter((p) => p.status === 'completed' || p.status === 'closed' || p.isClosed);
-  const inProgressProjects = periodProjects.filter((p) => (p.status === 'in_progress' || p.status === 'active') && !p.isClosed);
-  const upcomingProjects = periodProjects.filter((p) => (p.status === 'on_hold' || p.status === 'pending' || p.status === 'planning' || p.status === 'not_started') && !p.isClosed);
+  const inProgressProjects = periodProjects.filter((p) => p.status === 'in_progress' && !p.isClosed);
+  const upcomingProjects = periodProjects.filter((p) => (p.status === 'on_hold' || p.status === 'pending') && !p.isClosed);
 
   const handleViewProject = async (project) => {
     setSelectedProject(project);
@@ -291,10 +295,9 @@ export const ProjectReports = () => {
       if (chartContainerRef.current) {
         try {
           const { default: html2canvas } = await import('html2canvas');
-          const isDark = document.documentElement.classList.contains('dark');
           const canvas = await html2canvas(chartContainerRef.current, {
             scale: 2,
-            backgroundColor: isDark ? '#0f172a' : '#ffffff',
+            backgroundColor: '#0f172a',
             useCORS: true,
             logging: false,
           });
@@ -320,15 +323,17 @@ export const ProjectReports = () => {
   };
 
   const handleExportOverallPDF = async () => {
-    if (periodProjects.length === 0) return;
+    if (periodProjects.length === 0) {
+      alert('No projects available in current filter selection to export PDF report');
+      return;
+    }
     let chartImage = null;
     if (chartContainerRef.current) {
       try {
         const { default: html2canvas } = await import('html2canvas');
-        const isDark = document.documentElement.classList.contains('dark');
         const canvas = await html2canvas(chartContainerRef.current, {
           scale: 2,
-          backgroundColor: isDark ? '#0f172a' : '#ffffff',
+          backgroundColor: '#0f172a',
           useCORS: true,
           logging: false,
         });
@@ -355,6 +360,121 @@ export const ProjectReports = () => {
     setSelectedProject(null);
     setModalComments([]);
     setModalDocuments([]);
+    fetchProjects();
+  };
+
+  const handleExportPDF = async (period) => {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
+    const doc = new jsPDF();
+    const now = new Date();
+    let filteredProjects = projects;
+    let periodText = '';
+
+    // Filter projects based on time period
+    if (period === '1month') {
+      const oneMonthAgo = new Date(now.setMonth(now.getMonth() - 1));
+      filteredProjects = projects.filter(p => {
+        const projectDate = new Date(p.startDate || p.dueDate || now);
+        return projectDate >= oneMonthAgo;
+      });
+      periodText = 'Last 1 Month';
+    } else if (period === '6months') {
+      const sixMonthsAgo = new Date(now.setMonth(now.getMonth() - 6));
+      filteredProjects = projects.filter(p => {
+        const projectDate = new Date(p.startDate || p.dueDate || now);
+        return projectDate >= sixMonthsAgo;
+      });
+      periodText = 'Last 6 Months';
+    } else if (period === '1year') {
+      const oneYearAgo = new Date(now.setFullYear(now.getFullYear() - 1));
+      filteredProjects = projects.filter(p => {
+        const projectDate = new Date(p.startDate || p.dueDate || now);
+        return projectDate >= oneYearAgo;
+      });
+      periodText = 'Last 1 Year';
+    }
+
+    // Calculate totals
+    const totalBudget = filteredProjects.reduce((sum, p) => sum + (Number(p.budget) || 0), 0);
+    const totalSpent = filteredProjects.reduce((sum, p) => sum + (Number(p.spent) || 0), 0);
+    const remaining = totalBudget - totalSpent;
+    const utilization = totalBudget > 0 ? ((totalSpent / totalBudget) * 100).toFixed(1) : 0;
+
+    // Add title
+    doc.setFontSize(20);
+    doc.setTextColor(40, 40, 40);
+    doc.text('Project Delivery & Capital Burn Report', 14, 20);
+
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Period: ${periodText}`, 14, 28);
+    doc.text(`Generated: ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`, 14, 34);
+
+    // Add summary section
+    doc.setFontSize(14);
+    doc.setTextColor(40, 40, 40);
+    doc.text('Financial Summary', 14, 48);
+
+    doc.setFontSize(10);
+    doc.setTextColor(60, 60, 60);
+    doc.text(`Total Budget: ${formatCurrency(totalBudget, 'INR', false)}`, 14, 56);
+    doc.text(`Total Spent: ${formatCurrency(totalSpent, 'INR', false)}`, 14, 62);
+    doc.text(`Remaining: ${formatCurrency(remaining, 'INR', false)}`, 14, 68);
+    doc.text(`Utilization: ${utilization}%`, 14, 74);
+
+    // Add project table
+    doc.setFontSize(14);
+    doc.setTextColor(40, 40, 40);
+    doc.text('Project Details', 14, 88);
+
+    const tableData = filteredProjects.map(project => [
+      project.id,
+      project.title,
+      project.client,
+      project.status.replace('_', ' '),
+      `${project.progress}%`,
+      formatCurrency(project.budget, 'INR', false),
+      formatCurrency(project.spent, 'INR', false),
+      project.dueDate || 'Not set'
+    ]);
+
+    autoTable(doc, {
+      startY: 94,
+      head: [['ID', 'Title', 'Client', 'Status', 'Progress', 'Budget', 'Spent', 'Due Date']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [99, 102, 241],
+        textColor: [255, 255, 255],
+        fontSize: 9,
+        fontStyle: 'bold'
+      },
+      bodyStyles: {
+        fontSize: 8,
+        textColor: [60, 60, 60]
+      },
+      alternateRowStyles: {
+        fillColor: [245, 245, 245]
+      },
+      margin: { top: 10, right: 10, bottom: 10, left: 10 }
+    });
+
+    // Save the PDF
+    const filename = `project-report-${period}-${new Date().toISOString().split('T')[0]}.pdf`;
+    const retryFn = () => exportPDF(period);
+    const downloadId = downloadFeedbackManager.startDownload({ filename, retryFn });
+
+    try {
+      doc.save(filename);
+      downloadFeedbackManager.completeDownload(downloadId, filename);
+    } catch (err) {
+      console.error('Failed to export Project Report PDF:', err);
+      downloadFeedbackManager.failDownload(downloadId, err, filename, retryFn);
+      throw err;
+    }
   };
 
   const ProjectListItem = ({ project }) => {
@@ -398,9 +518,115 @@ export const ProjectReports = () => {
     );
   };
 
-  if (loading && (!projects || projects.length === 0)) {
-    return <PageSkeleton type="grid" />;
-  }
+  const ProjectDetails = ({ project }) => {
+    const statusVariant = project.status === 'completed' ? 'success' : project.status === 'in_progress' ? 'primary' : 'warning';
+    const priorityVariant = project.priority === 'urgent' ? 'danger' : project.priority === 'high' ? 'warning' : 'neutral';
+
+    const handleSaveProgress = async (projectId, newProgress) => {
+      try {
+        await projectService.updateProject(projectId, { progress: newProgress });
+        const updated = await projectService.getProjects();
+        dispatch(setProjects(updated));
+        if (selectedProject) {
+          setSelectedProject(prev => ({ ...prev, progress: newProgress }));
+        }
+      } catch (err) {
+        console.error('Failed to update progress:', err);
+      }
+    };
+
+    return (
+      <div className="space-y-6">
+        {/* Delivery Progress Card */}
+        <DeliveryProgress project={project} onSaveProgress={handleSaveProgress} />
+
+        {/* Status and Priority */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={statusVariant} size="sm">
+            {project.status.replace('_', ' ')}
+          </Badge>
+          {project.status !== 'completed' && (
+            <Badge variant={priorityVariant} size="sm">
+              {project.priority} priority
+            </Badge>
+          )}
+        </div>
+
+        {/* Description */}
+        <div>
+          <h4 className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">Description</h4>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{project.description}</p>
+        </div>
+
+        {/* Key Details Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-2 mb-2">
+              <IndianRupee className="w-4 h-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Budget</span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {formatCurrency(project.budget, 'INR', true)}
+            </p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-2 mb-2">
+              <Target className="w-4 h-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Client</span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{project.client}</p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-2 mb-2">
+              <Users className="w-4 h-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Project Lead</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Avatar src={project.leadAvatar} name={project.lead || 'Lead'} size="xs" />
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{project.lead || 'Unassigned'}</p>
+            </div>
+          </div>
+
+          {project.spent && (
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2 mb-2">
+                <IndianRupee className="w-4 h-4 text-slate-400" />
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Amount Spent</span>
+              </div>
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {formatCurrency(project.spent, 'INR', true)}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Team Members */}
+        {project.team && project.team.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-3">Team Members</h4>
+            <div className="flex flex-wrap gap-2">
+              {project.team.map((member, index) => (
+                <div key={index} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                  <Avatar src={member.avatar} name={member.name} size="xs" />
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{member.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Notes/Remarks */}
+        {project.notes && (
+          <div>
+            <h4 className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">Notes</h4>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{project.notes}</p>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fade-in">
@@ -452,25 +678,12 @@ export const ProjectReports = () => {
             size="sm"
             icon={Download}
             onClick={handleExportOverallPDF}
-            disabled={periodProjects.length === 0}
             title="Export PDF"
             aria-label="Export PDF"
             className="rounded-xl h-9 px-2.5 active:scale-95 transition-all shadow-xs"
           />
         </div>
       </div>
-
-      {loadError && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{loadError}</span>
-          </div>
-          <Button variant="outline" size="xs" icon={RefreshCw} onClick={fetchProjects} isLoading={loading}>
-            Retry
-          </Button>
-        </div>
-      )}
 
       {/* Chart Section */}
       <div ref={chartContainerRef} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 sm:p-5 shadow-sm">
@@ -560,7 +773,7 @@ export const ProjectReports = () => {
               <div className="text-center py-6 text-slate-400 text-xs">No completed projects</div>
             ) : (
               completedProjects.map((project) => (
-                <ProjectListItem key={project.project_id || project.rawId || project.id} project={project} />
+                <ProjectListItem key={project.id} project={project} />
               ))
             )}
           </div>
@@ -579,7 +792,7 @@ export const ProjectReports = () => {
               <div className="text-center py-6 text-slate-400 text-xs">No in-progress projects</div>
             ) : (
               inProgressProjects.map((project) => (
-                <ProjectListItem key={project.project_id || project.rawId || project.id} project={project} />
+                <ProjectListItem key={project.id} project={project} />
               ))
             )}
           </div>
@@ -598,7 +811,7 @@ export const ProjectReports = () => {
               <div className="text-center py-6 text-slate-400 text-xs">No upcoming projects</div>
             ) : (
               upcomingProjects.map((project) => (
-                <ProjectListItem key={project.project_id || project.rawId || project.id} project={project} />
+                <ProjectListItem key={project.id} project={project} />
               ))
             )}
           </div>

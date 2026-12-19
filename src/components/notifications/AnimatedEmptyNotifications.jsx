@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '@/icons/pageIcons';
 
 export const AnimatedEmptyNotifications = () => {
   return (

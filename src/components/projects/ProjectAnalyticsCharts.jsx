@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Activity, CheckCircle2, TrendingUp } from 'lucide-react';
+import { Activity, CheckCircle2, TrendingUp } from '@/icons/pageIcons';
 import { calculateProjectOverallProgress } from '../../utils/helpers';
 
 export const ProjectAnalyticsCharts = ({ project, projectTasks = [], team = [] }) => {

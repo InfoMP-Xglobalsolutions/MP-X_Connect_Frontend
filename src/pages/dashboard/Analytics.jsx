@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { BarChart3, TrendingUp, Activity, Globe, Cpu, Zap, Download } from 'lucide-react';
+import { BarChart3, TrendingUp, Activity, Globe, Cpu, Zap, Download } from '@/icons/pageIcons';
 import StatCard from '../../components/dashboard/StatCard';
 import LineChart from '../../components/charts/LineChart';
 import BarChart from '../../components/charts/BarChart';
